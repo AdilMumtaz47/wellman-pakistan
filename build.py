@@ -1,6 +1,6 @@
 import os, json, html
 ROOT=os.path.dirname(os.path.abspath(__file__))
-BASE="https://wellmanpakistan.com"
+BASE="https://www.easyhiringpakistan.com"
 WA="https://wa.me/923215252052"
 EMAIL="wellman.pakistan@gmail.com"
 CATS=[("nursing","Nursing","Trained nursing support at home and in care settings, arranged through our office after identity and reference checks."),
