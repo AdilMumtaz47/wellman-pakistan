@@ -1,0 +1,16 @@
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#16233a;background:#f7fafc;line-height:1.65}
+a{color:#0b6fa4}header{background:#fff;border-bottom:3px solid #1293cf;position:sticky;top:0;z-index:9}
+.wrap{max-width:1080px;margin:auto;padding:0 18px}.bar{display:flex;align-items:center;gap:14px;padding:10px 0;flex-wrap:wrap}
+.bar img{height:54px;width:54px;object-fit:contain}.brand{font-weight:800;font-size:22px;color:#123}.brand small{display:block;font-size:13px;color:#c1272d;font-weight:700}
+nav{display:flex;gap:14px;flex-wrap:wrap;margin-left:auto}nav a{text-decoration:none;font-weight:600;font-size:15px}
+.hero{background:linear-gradient(135deg,#0b4f7c,#1293cf);color:#fff;padding:56px 0}.hero h1{font-size:40px;line-height:1.2;margin:0 0 14px}
+.btn{display:inline-block;background:#1faa55;color:#fff;padding:13px 22px;border-radius:10px;text-decoration:none;font-weight:800;margin:6px 8px 6px 0}
+.btn.alt{background:#fff;color:#0b4f7c}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin:22px 0}
+.card{background:#fff;border:1px solid #dce7ef;border-radius:14px;padding:20px}.card h3{margin-top:0;color:#0b4f7c}
+section{padding:34px 0}h2{color:#0b4f7c}.urdu{direction:rtl;text-align:right;font-size:18px;background:#fff8e6;border:1px solid #f0dfae;border-radius:14px;padding:20px}
+.profile{border:2px dashed #9db8c9;background:#fbfdff}.badge{display:inline-block;background:#e6f3fa;color:#0b4f7c;border-radius:20px;padding:2px 12px;font-size:13px;font-weight:700}
+form{background:#fff;border:1px solid #dce7ef;border-radius:14px;padding:22px}label{display:block;font-weight:700;margin:14px 0 5px}
+input,select,textarea{width:100%;padding:12px;border:1px solid #b9cbd8;border-radius:9px;font:inherit}button{background:#1faa55;color:#fff;border:0;padding:13px 24px;border-radius:10px;font-weight:800;cursor:pointer;margin-top:16px}
+footer{background:#10263d;color:#dce7ef;padding:34px 0;margin-top:20px}footer a{color:#fff}.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px}
+.float{position:fixed;right:16px;bottom:16px;background:#1faa55;color:#fff;padding:13px 18px;border-radius:30px;text-decoration:none;font-weight:800;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+@media(max-width:640px){.hero h1{font-size:30px}nav{gap:9px}nav a{font-size:14px}}
