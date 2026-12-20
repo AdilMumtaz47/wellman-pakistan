@@ -43,18 +43,23 @@ main>section:first-child{padding-top:64px}main h1{font-size:clamp(36px,5vw,56px)
 form{background:#fff;border:1px solid #e2edf4;border-radius:28px;padding:32px;box-shadow:0 24px 55px rgba(8,47,77,.10);max-width:860px;margin:30px 0}label{display:block;font-weight:850;color:#12334d;margin:20px 0 7px}label:first-child{margin-top:0}input,select,textarea{width:100%;padding:14px 15px;border:1px solid #cbd5e1;border-radius:14px;font:inherit;background:#f8fafc;color:#12334d}input:focus,select:focus,textarea:focus{outline:3px solid rgba(19,183,232,.24);border-color:#13b7e8;background:#fff}button{background:linear-gradient(135deg,#22c55e,#15803d);color:#fff;border:0;padding:15px 26px;border-radius:999px;font-weight:900;cursor:pointer;margin-top:24px;box-shadow:0 14px 28px rgba(21,128,61,.25)}
 footer{background:radial-gradient(circle at 92% 0,rgba(123,92,224,.34),transparent 30%),linear-gradient(135deg,#041e33,#082f4d 58%,#0b3b5c);color:#cbd5e1;padding:68px 0 0;margin-top:0}footer a{color:#e0f2fe;text-decoration:none}footer a:hover{color:#fbbf24}.footer-grid{display:grid;grid-template-columns:1.45fr 1fr 1fr 1fr;gap:38px;padding-bottom:46px}.footer-brand{display:flex;align-items:center;gap:13px;margin-bottom:18px}.footer-brand img{width:64px;height:64px;object-fit:contain}.footer-brand strong{display:block;color:#fff;font-size:23px;line-height:1.1}.footer-brand span{display:block;text-align:center;color:#c4b5fd;font-size:11px;letter-spacing:.34em;text-transform:uppercase;margin-top:4px}.footer-col h3{color:#fff;font-size:16px;margin:4px 0 17px}.footer-col div{margin:9px 0}.footer-contact a{display:block;margin:10px 0;font-weight:800}.footer-bottom{border-top:1px solid rgba(255,255,255,.14);padding:20px 190px 28px 0;display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;font-size:13px;color:#94a3b8}
 .float{position:fixed;right:18px;bottom:18px;z-index:30;background:linear-gradient(135deg,#22c55e,#15803d);color:#fff;padding:14px 20px;border-radius:999px;text-decoration:none;font-weight:950;box-shadow:0 18px 38px rgba(21,128,61,.34)}
+
+.article-wrap{max-width:880px;margin:auto}.article-meta{color:#64748b;font-weight:750;margin:0 0 24px}.article-hero{margin:30px 0 10px}.article-hero img{width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:30px;box-shadow:0 28px 60px rgba(8,47,77,.18);display:block}.caption{color:#64748b;font-size:14px;margin:12px 4px 0}.article-body{font-size:17px}.article-body h2{margin-top:42px}.article-body h3{color:#075985;font-size:22px;margin:28px 0 8px}.article-body ul{padding-left:22px}.article-body li{margin:9px 0}.callout{background:linear-gradient(135deg,#f0f9ff,#fff7ed);border:1px solid #bae6fd;border-radius:26px;padding:28px;margin:34px 0}.callout h2{margin-top:0}.blog-card{padding:0;overflow:hidden}.blog-card img{width:100%;aspect-ratio:3/2;object-fit:cover;display:block}.blog-card-body{padding:26px}.blog-card-body h3{margin-top:0}.related{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:24px 0}.related a{background:#fff;border:1px solid #e2edf4;border-radius:20px;padding:20px;text-decoration:none;font-weight:850;box-shadow:0 14px 32px rgba(8,47,77,.07)}
 @media(max-width:1040px){.bar{flex-wrap:wrap}nav{order:3;width:100%;margin-left:0;flex-wrap:wrap;padding-top:4px}.hero-grid{grid-template-columns:1fr}.steps{grid-template-columns:repeat(2,1fr)}.grid.four{grid-template-columns:repeat(2,1fr)}.footer-grid{grid-template-columns:1fr 1fr}.verify-grid{grid-template-columns:1fr}}
 @media(max-width:680px){.wrap{padding:0 17px}.topbar .wrap{justify-content:center;text-align:center}.topbar span:last-child{display:none}.bar{gap:12px;padding-top:10px;padding-bottom:11px}.bar img{height:52px;width:52px}.brand{font-size:21px}.brand small{font-size:10px;letter-spacing:4.4px;padding-left:4.4px}nav{gap:8px}nav a{font-size:13px;background:#f0f9ff;padding:7px 10px;border-radius:999px}.nav-cta{padding:8px 13px}.hero{padding:52px 0 58px}.hero h1{font-size:42px;letter-spacing:-1.5px}.hero .lead{font-size:17px}.visual-panel{padding:23px;border-radius:28px}.trust-strip .wrap{grid-template-columns:1fr 1fr}.trust-strip div{border-top:1px solid #e5edf3}.trust-strip div:nth-child(odd){border-left:0}section{padding:52px 0}.grid.three,.grid.four,.steps{grid-template-columns:1fr}.cta{padding:32px 24px;border-radius:28px}form{padding:24px 19px}.footer-grid{grid-template-columns:1fr;gap:30px}.float{right:14px;bottom:14px;padding:13px 17px}}
 @media(max-width:380px){.brand{font-size:19px}.bar img{height:48px;width:48px}.hero h1{font-size:38px}.hero-actions .btn{width:100%}.panel-logo strong{font-size:21px}}"""
-def page(path,title,desc,body,schema=None,crumb=None):
+def page(path,title,desc,body,schema=None,crumb=None,og_image=None,breadcrumbs=None):
     url=BASE+("/" if path=="index.html" else "/"+path.replace("index.html",""))
     depth=path.count("/")
     rel="../"*depth if depth else "./"
     sch={"@context":"https://schema.org","@type":"EmploymentAgency","name":"Easy Hiring Pakistan","url":BASE+"/","email":EMAIL,"telephone":"+923215252052","address":{"@type":"PostalAddress","streetAddress":"Office No 5, Sardar Arcade, G-11 Markaz","addressLocality":"Islamabad","addressCountry":"PK"},"areaServed":CITIES,"logo":BASE+"/images/logo.png"}
     schemas=[sch]
-    if schema: schemas.append(schema)
-    if crumb: schemas.append({"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":BASE+"/"},{"@type":"ListItem","position":2,"name":crumb,"item":url}]})
-    nav=[("Home",""),("How It Works","how-it-works/"),("Safety","safety-verification/"),("Profiles","worker-profiles/"),("For Employers","for-employers/"),("For Job Seekers","for-job-seekers/"),("FAQ","faq/"),("Contact","contact/")]
+    if schema:
+        schemas.extend(schema if isinstance(schema,list) else [schema])
+    if breadcrumbs:
+        schemas.append({"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":i+1,"name":n,"item":BASE+u} for i,(n,u) in enumerate(breadcrumbs)]})
+    elif crumb: schemas.append({"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":BASE+"/"},{"@type":"ListItem","position":2,"name":crumb,"item":url}]})
+    nav=[("Home",""),("How It Works","how-it-works/"),("Safety","safety-verification/"),("Profiles","worker-profiles/"),("For Employers","for-employers/"),("For Job Seekers","for-job-seekers/"),("Blog","blog/"),("FAQ","faq/"),("Contact","contact/")]
     navhtml="".join(f'<a href="{rel}{u}">{n}</a>' for n,u in nav)
     foot_cats="".join(f'<div><a href="{rel}categories/{s}/">{n}</a></div>' for s,n,d in CATS)
     foot_cities="".join(f'<div><a href="{rel}cities/{slug(c)}/">{c}</a></div>' for c in CITIES)
@@ -69,16 +74,16 @@ def page(path,title,desc,body,schema=None,crumb=None):
 <link rel="icon" href="{rel}favicon.ico">
 <meta property="og:title" content="{html.escape(title)}">
 <meta property="og:description" content="{html.escape(desc)}">
-<meta property="og:type" content="website">
+<meta property="og:type" content="{"article" if og_image else "website"}">
 <meta property="og:url" content="{url}">
-<meta property="og:image" content="{BASE}/images/logo.png">
+<meta property="og:image" content="{og_image or BASE+'/images/logo.png'}">
 <link rel="stylesheet" href="{rel}styles.css">
 <script type="application/ld+json">{json.dumps(schemas)}</script>
 </head>
 <body>
 <div class="topbar"><div class="wrap"><span>Checked staff and protected contact details</span><span>Islamabad, Rawalpindi, Jhelum, Lahore, Abbottabad and Peshawar</span></div></div><header><div class="wrap bar"><a class="logo-lockup" href="{rel}"><img src="{rel}images/logo.png" alt="Easy Hiring Pakistan logo"><span class="brand">Easy Hiring<small>Pakistan</small></span></a><nav>{navhtml}<a class="nav-cta" href="{WA}">WhatsApp Office</a></nav></div></header>
 <main>{body}</main>
-<footer><div class="wrap"><div class="footer-grid"><div><div class="footer-brand"><img src="{rel}images/logo.png" alt="Easy Hiring Pakistan logo"><div><strong>Easy Hiring</strong><span>Pakistan</span></div></div><p>Trusted staff hiring and jobs service. Both sides talk to our office first, so contact details stay protected and introductions stay safe.</p><p>Office No 5, Sardar Arcade, G-11 Markaz, Islamabad</p><div class="footer-contact"><a href="{WA}">WhatsApp our office</a><a href="mailto:{EMAIL}">{EMAIL}</a></div></div><div class="footer-col"><h3>Services</h3>{foot_cats}</div><div class="footer-col"><h3>Cities</h3>{foot_cities}</div><div class="footer-col"><h3>Company</h3><div><a href="{rel}about/">About</a></div><div><a href="{rel}how-it-works/">How It Works</a></div><div><a href="{rel}safety-verification/">Safety and Verification</a></div><div><a href="{rel}worker-profiles/">Worker Profiles</a></div><div><a href="{rel}apply/">Apply as Worker</a></div><div><a href="{rel}hire/">Hire Staff</a></div><div><a href="{rel}faq/">FAQ</a></div><div><a href="{rel}contact/">Contact</a></div><div><a href="{rel}privacy/">Privacy Policy</a></div><div><a href="{rel}terms/">Terms</a></div></div></div><div class="footer-bottom"><span>Website designed by <a href="https://www.fiverr.com/adil_malik_786">Adil Malik</a></span><span>Easy Hiring Pakistan. Checked introductions through our office.</span><span>Protected profiles. Clear duties. Fair commission.</span></div></div></footer>
+<footer><div class="wrap"><div class="footer-grid"><div><div class="footer-brand"><img src="{rel}images/logo.png" alt="Easy Hiring Pakistan logo"><div><strong>Easy Hiring</strong><span>Pakistan</span></div></div><p>Trusted staff hiring and jobs service. Both sides talk to our office first, so contact details stay protected and introductions stay safe.</p><p>Office No 5, Sardar Arcade, G-11 Markaz, Islamabad</p><div class="footer-contact"><a href="{WA}">WhatsApp our office</a><a href="mailto:{EMAIL}">{EMAIL}</a></div></div><div class="footer-col"><h3>Services</h3>{foot_cats}</div><div class="footer-col"><h3>Cities</h3>{foot_cities}</div><div class="footer-col"><h3>Company</h3><div><a href="{rel}about/">About</a></div><div><a href="{rel}how-it-works/">How It Works</a></div><div><a href="{rel}safety-verification/">Safety and Verification</a></div><div><a href="{rel}worker-profiles/">Worker Profiles</a></div><div><a href="{rel}apply/">Apply as Worker</a></div><div><a href="{rel}hire/">Hire Staff</a></div><div><a href="{rel}blog/">Blog</a></div><div><a href="{rel}faq/">FAQ</a></div><div><a href="{rel}contact/">Contact</a></div><div><a href="{rel}privacy/">Privacy Policy</a></div><div><a href="{rel}terms/">Terms</a></div></div></div><div class="footer-bottom"><span>Website designed by <a href="https://www.fiverr.com/adil_malik_786">Adil Malik</a></span><span>Easy Hiring Pakistan. Checked introductions through our office.</span><span>Protected profiles. Clear duties. Fair commission.</span></div></div></footer>
 <a class="float" href="{WA}">WhatsApp Us</a>
 </body>
 </html>"""
@@ -149,6 +154,156 @@ for c in CITIES:
     cat_links="".join(f'<div class="card"><h3>{n} in {c}</h3><p>{d}</p><a href="../../categories/{s}/">See {n} service</a></div>' for s,n,d in CATS)
     body=f"""<section><div class="wrap"><h1>Staff hiring and jobs in {c}</h1><p>Easy Hiring Pakistan helps families and employers in {c} hire checked staff and helps workers in {c} find safe jobs. Our office checks identity, police character certificate and references, keeps contact details protected and stays available after placement.</p><div class="grid">{cat_links}</div><p>{wa_btn()}<a class="btn alt" href="../../hire/">Hire Staff in {c}</a><a class="btn alt" href="../../apply/">Apply for Jobs in {c}</a></p></div></section>"""
     urls.append(page(f"cities/{slug(c)}/index.html",f"Staff Hiring and Jobs in {c}, Easy Hiring Pakistan",f"Hire checked nursing, patient attendant, elder care, maid, babysitter, cook, batman and driver staff in {c} through Easy Hiring Pakistan.",body,crumb=c))
+# Blog articles published Dec 20 2026
+ARTICLES=[
+{
+"slug":"how-to-hire-patient-attendant-islamabad",
+"title":"How to Hire a Patient Attendant in Islamabad, Duties, Verification and Questions to Ask",
+"desc":"Learn how to hire a patient attendant in Islamabad with clear duties, office verification, family questions and a safe written agreement before the first shift.",
+"img":"patient-attendant-islamabad.jpg",
+"alt":"Caregivers helping an elderly man stand beside a bed at home",
+"caption":"Illustrative photo of patient support at home. The people in this photo are not Easy Hiring Pakistan staff.",
+"excerpt":"Clear duties, careful verification and the right family questions before a patient attendant starts work in Islamabad.",
+"body":"""
+<p>Hiring a patient attendant becomes easier when the family first writes down the real need. Note where care will happen, which hours feel hardest, how much help the patient needs with movement, and which tasks must stay with trained nursing staff. Share this note with our office before you meet any candidate. A clear brief protects the patient, the family and the attendant from confusion on the first day.</p>
+<h2>What a patient attendant can help with</h2>
+<p>A patient attendant supports daily comfort and safety. Common duties include helping the patient sit, stand and walk, assisting with bathing and dressing, serving meals, reminding the patient about medicine times set by the family or doctor, keeping the bed area clean, watching for changes in comfort, and informing the family quickly when help is needed. In a hospital, the attendant can stay beside the patient, help with personal needs, and support the family during long hours.</p>
+<p>Some tasks need trained nursing care instead. Injections, wound dressing, drip handling, tube feeding, medical assessment and treatment decisions should only be handled by qualified medical staff. If your loved one needs clinical care, ask our office about <a href="../../categories/nursing/">nursing support</a> as well as a <a href="../../categories/patient-attendant/">patient attendant</a>. Choosing the right level of care is a safety decision, not only a budget decision.</p>
+<h2>Home care and hospital care feel different</h2>
+<p>At home, the attendant becomes part of the household routine. The family should explain meal times, prayer and rest habits, visitor rules, bathroom support, walking areas, and who gives daily instructions. In hospital, the family should explain ward rules, doctor visit times, food instructions from the medical team, and how updates will reach the family. One named family contact prevents mixed instructions.</p>
+<h2>Day duty, night duty and live in support</h2>
+<p>Some families need help during busy daytime hours. Others need a calm person at night so the family can sleep and the patient is not alone. Live in support may suit a patient who needs frequent help across the day and night, but rest time still matters. A tired attendant cannot give safe care. Discuss duty hours, rest breaks, weekly rest, food, sleeping place and overtime before work starts. Our office will confirm which arrangement is available for your case, because availability changes with staff and location.</p>
+<h2>Verification before the first shift</h2>
+<p>Easy Hiring Pakistan checks identity documents, police character certificate and references through our office before placement. Private documents are never shown on this website and contact details stay protected until both sides agree to an introduction. Read our <a href="../../safety-verification/">safety and verification process</a> to understand each step. Verification lowers risk, but families should still meet the attendant, ask questions, and observe the first shifts with care.</p>
+<h2>Questions every family should ask</h2>
+<ul>
+<li>What patient care experience do you have at home or in hospital</li>
+<li>Can you help a patient stand and walk safely without pulling or rushing</li>
+<li>How will you inform the family if the patient feels pain, fever, dizziness or breathing trouble</li>
+<li>Are you comfortable with bathing help, toilet help and night duty if agreed</li>
+<li>What rest time do you need to stay alert and kind through the duty</li>
+<li>Who should give you daily instructions in our home</li>
+</ul>
+<p>Listen for calm and honest answers. A good attendant respects privacy, speaks gently, keeps hands clean, follows medical instructions given by the family or doctor, and reports problems early instead of hiding them.</p>
+<h2>Agree the work in writing</h2>
+<p>Before the first shift, agree duties, duty hours, rest, food, salary, payment day, notice period and commission wording with our office. Also agree what happens if the patient goes back to hospital, if duty hours change, or if either side feels the match is not right. Our office will explain the current process for your case in plain words. Do not rely on a verbal promise from any side.</p>
+<h2>How to start in Islamabad</h2>
+<p>Message our office with your area in Islamabad, patient condition in simple words, preferred duty hours, and the date help is needed. Our office is at Office No 5, Sardar Arcade, G-11 Markaz, Islamabad. You can also read about <a href="../../cities/islamabad/">staff hiring in Islamabad</a>, compare <a href="../../categories/elder-care/">elder care support</a>, or send the <a href="../../hire/">hire staff form</a>.</p>
+""",
+"faqs":[
+("What does a patient attendant do at home","A patient attendant helps with movement, bathing, dressing, meals, medicine reminders, comfort and family updates. Clinical treatment should stay with qualified nursing or medical staff."),
+("Can a patient attendant stay in hospital with the patient","Yes, hospital support can be discussed with our office. The family should confirm ward rules, duty hours, food arrangements and how updates will be shared."),
+("What verification is done before placement","Our office checks identity documents, police character certificate and references before placement. Private documents and contact details are not shown publicly."),
+("How do I start hiring in Islamabad","Message our office on WhatsApp with your area, patient needs, duty hours and start date. Our office will guide the next step and explain current availability."),
+]},
+{
+"slug":"maid-salary-and-duties-guide-pakistan",
+"title":"Maid Salary and Duties Guide in Pakistan, What Families Should Agree Before Hiring",
+"desc":"Understand what changes maid salary in Pakistan, compare part time, full day and live in duties, and agree rest, food, travel and overtime before hiring.",
+"img":"maid-home-help.jpg",
+"alt":"Housekeeper folding clean white towels neatly at home",
+"caption":"Illustrative photo of home help work. The person in this photo is not an Easy Hiring Pakistan worker.",
+"excerpt":"Why maid pay changes by city, hours and duties, and what every family should agree before the first working day.",
+"body":"""
+<p>Maid salary in Pakistan changes from home to home, so one fixed figure rarely tells the full story. The fair amount depends on the city, area, duty hours, number of rooms, family size, cooking duties, laundry, child care, travel distance, and whether the maid lives in the home or visits daily. This guide explains the factors clearly so your family can ask our office for the current range for your exact need.</p>
+<h2>Why salary changes by city and duty</h2>
+<p>A short daily visit for cleaning only is different from a full day role with cooking, laundry, ironing and child care. Live in work includes accommodation and food in many homes, but it also means longer presence and less personal time. Homes with more people, more bathrooms, frequent guests or special cooking usually need more time and energy. Travel cost and travel time also matter, especially when the worker comes from far away.</p>
+<p>For a current salary range, message our office with your city, area, duty hours and full duties list. Our office will share the present guidance for that case. Publishing one old figure for every city would mislead families and workers, so we confirm the range after understanding the work.</p>
+<h2>Part time maid duties</h2>
+<p>Part time help often covers sweeping, mopping, bathroom cleaning, kitchen cleaning, dusting, laundry support and basic tidying within agreed hours. The family should state which rooms are included, which cleaning products are provided, and what must be finished each visit. A short duty list prevents daily arguments about work that was never agreed.</p>
+<h2>Full day maid duties</h2>
+<p>Full day support may include cleaning, laundry, ironing, kitchen help, cooking support, serving meals, and care of children under family direction. If cooking is included, agree the number of meals, menu style, grocery handling, and who decides daily food. If child care is included, agree school pickup, homework supervision, screen rules and emergency contact steps. Extra duties should be discussed before salary is final.</p>
+<h2>Live in maid duties and rest</h2>
+<p>Live in work needs extra care from both sides. Agree sleeping place, food, privacy, phone use, weekly rest, family visit time, and what happens during holidays. A worker who never rests will burn out, and a family without clear boundaries will feel frustrated. Respectful rest planning is part of professional home help, not a favour.</p>
+<h2>Food, travel and overtime agreement</h2>
+<p>Before hiring, agree whether food is provided during duty, whether travel allowance is included, how overtime is counted, and how extra guest days are handled. Also agree salary payment day, advance requests, notice period, and commission wording with our office. Clear words at the start protect the relationship later.</p>
+<h2>Verification and trial day questions</h2>
+<p>Easy Hiring Pakistan checks identity documents, police character certificate and references through our office before placement. Read our <a href="../../safety-verification/">safety and verification process</a> before you hire. During a trial day, observe punctuality, cleanliness, respect for privacy, care with kitchen items, and willingness to follow the family routine. Ask the maid which duties she does well and which duties she cannot accept.</p>
+<h2>Choose the right service</h2>
+<p>If cooking is the main need, compare our <a href="../../categories/cook/">cook service</a>. If children need focused care, see <a href="../../categories/babysitter/">babysitter support</a>. For daily home help, start with our <a href="../../categories/maid/">maid service</a> and send the <a href="../../hire/">hire staff form</a> with your city and duties.</p>
+""",
+"faqs":[
+("Why does maid salary change in Pakistan","Salary changes by city, area, duty hours, home size, cooking, laundry, child care, travel and live in or daily visit arrangement."),
+("Can I get a current maid salary range","Yes. Message our office with your city, area, duty hours and duties list, and our office will share current guidance for your case."),
+("What should be agreed before hiring a maid","Agree duties, hours, weekly rest, food, travel, overtime, salary payment day, notice period and commission wording before work starts."),
+("What checks are done before maid placement","Our office checks identity documents, police character certificate and references before placement, and contact details stay protected."),
+]},
+{
+"slug":"driver-verification-checklist-pakistan",
+"title":"Driver Verification Checklist in Pakistan, Licence, References and Trial Drive",
+"desc":"Use this driver verification checklist in Pakistan to check licence, identity, references, route knowledge, vehicle care and trial drive safety before hiring.",
+"img":"driver-car-keys.jpg",
+"alt":"Hand holding car keys beside a white car door",
+"caption":"Illustrative photo of car keys before a journey. No driver profile is shown in this photo.",
+"excerpt":"Licence, identity, references, route knowledge and a careful trial drive before a family or office driver starts work.",
+"body":"""
+<p>A good driver protects your family, your vehicle and your time. Verification should happen before keys are handed over, not after a problem. Use this checklist with our office so every important point is checked in order and agreed in plain words.</p>
+<h2>Licence and identity check</h2>
+<p>Check that the driving licence is valid, belongs to the driver, and covers the vehicle type he will drive. Our office checks identity documents and police character certificate before placement, and private documents are never shown on this website. Ask about driving experience with family cars, office cars, long routes, night driving and busy city traffic. Experience should match your real use, not only the vehicle name.</p>
+<h2>Address and reference calls</h2>
+<p>References should speak about punctuality, driving behaviour, honesty, vehicle care and respect with family members. Ask previous employers whether the driver kept the car clean, reported faults early, handled fuel records honestly, and followed duty hours. Easy Hiring Pakistan reviews references through our office and keeps contact details protected until both sides agree to meet. Read our <a href="../../safety-verification/">safety and verification process</a> for the full office method.</p>
+<h2>Route knowledge and daily discipline</h2>
+<p>Ask the driver about common routes in your city, school and office timings, airport trips, hospital routes, and safe parking habits. A professional driver plans fuel, checks tyres and lights, keeps documents ready, and informs the family about traffic delay. Mobile phone use while driving should be refused clearly from day one. Seat belts, speed control and calm behaviour in traffic are part of the job.</p>
+<h2>Vehicle care and fuel record</h2>
+<p>Agree who checks engine oil, coolant, tyre pressure, cleaning, service dates and small repairs. Decide how fuel is recorded, who approves workshop visits, and how receipts are shared. If the driver will handle cash for fuel or toll, keep the record simple and review it weekly. Clear records protect an honest driver as much as they protect the vehicle owner.</p>
+<h2>Trial drive safety</h2>
+<p>A trial drive should be planned, not rushed. Choose a familiar route with normal traffic, parking, turning and reversing. Observe smooth braking, safe distance, lane discipline, mirror use, patience with pedestrians, and respect for traffic signals. Also observe how the driver speaks, whether he listens to instructions, and whether he keeps the car tidy. Never test a driver with risky speed or unsafe instructions.</p>
+<h2>Written agreement before duty starts</h2>
+<p>Agree duty hours, weekly rest, overtime, food during long trips, outstation travel, salary payment day, notice period, vehicle responsibility and commission wording with our office. Also agree what happens after a challan, accident, vehicle fault or family travel change. Our office will explain the current process for your case before placement.</p>
+<h2>How to hire a driver through our office</h2>
+<p>Message our office with your city, vehicle type, duty hours, usual routes and start date. Our office serves Islamabad, Rawalpindi, Jhelum, Lahore, Abbottabad and Peshawar. See our <a href="../../categories/driver/">driver service</a>, read <a href="../../how-it-works/">how hiring works</a>, or send the <a href="../../hire/">hire staff form</a>.</p>
+""",
+"faqs":[
+("What should I check before hiring a driver","Check licence validity, identity, police character certificate, references, route knowledge, vehicle care habits and trial drive behaviour."),
+("Why is a trial drive important","A trial drive shows braking, lane discipline, parking, patience, mirror use and respect for traffic rules before regular duty starts."),
+("How should fuel and vehicle care be handled","Agree fuel records, receipts, cleaning, service checks, repair approval and weekly review before the driver starts work."),
+("Which cities can I hire a driver in","Our office serves Islamabad, Rawalpindi, Jhelum, Lahore, Abbottabad and Peshawar. Message our office to confirm current availability."),
+]},
+{
+"slug":"elder-care-at-home-pakistan",
+"title":"Elder Care at Home in Pakistan, How Families Can Plan Safe Daily Support",
+"desc":"Plan elder care at home in Pakistan with the right support level, meals, mobility, bathing help, medicine reminders, night safety and family communication.",
+"img":"elder-care-tea.jpg",
+"alt":"Caregiver serving tea to elderly women in a bright room",
+"caption":"Illustrative photo of elder care support. The people in this photo are not Easy Hiring Pakistan staff.",
+"excerpt":"Choosing between elder care, patient attendant and nursing support, with a calm daily plan for meals, mobility and night safety.",
+"body":"""
+<p>Elder care at home works best when the family plans support around the parent, not around a job title. Start with daily needs. Can your parent walk safely, bathe alone, eat on time, remember medicine, and call for help at night. Honest answers show whether companionship is enough, whether a patient attendant is needed, or whether trained nursing support should be involved.</p>
+<h2>Choose the right support level</h2>
+<p><a href="../../categories/elder-care/">Elder care support</a> suits daily routine help, meals, companionship, light mobility support and gentle supervision. A <a href="../../categories/patient-attendant/">patient attendant</a> suits a parent who needs closer help with movement, bathing, toilet support or hospital stays. <a href="../../categories/nursing/">Nursing support</a> suits clinical tasks that need trained care. Many families combine family care with one helper for the hardest hours of the day.</p>
+<h2>Meals, mobility and bathing help</h2>
+<p>Agree meal times, food softness, water intake reminders, walking support, bathroom help and dressing support. The helper should move slowly, explain each step, and protect privacy during bathing and dressing. Chairs, bed height, bathroom grip support, clear walking paths and night lighting can reduce fall risk. Small home changes often help as much as extra hours.</p>
+<h2>Medicine reminders and family updates</h2>
+<p>A helper can remind your parent about medicine times set by the family or doctor and can note whether the dose was taken. Medicine decisions, dose changes and treatment advice must stay with the doctor and family. Agree one daily update method, such as a short WhatsApp message to one family contact about meals, sleep, mood, walking and any concern. Clear updates reduce family worry.</p>
+<h2>Companionship matters</h2>
+<p>Many elderly parents need company as much as physical help. Conversation, tea time, short walks, reading, prayer routine support and respectful listening can lift mood and appetite. Ask the helper how she or he speaks with elderly people, handles repeated questions, and responds when a parent feels anxious or refuses help. Patience is a core skill in elder care.</p>
+<h2>Night safety and fall risk</h2>
+<p>Night is often the riskiest time. Agree who responds if your parent wakes, needs the bathroom, feels dizzy, or calls for help. Keep water, phone, glasses and a light within reach. If night help is needed, discuss duty hours and rest planning with our office so the helper stays alert. Availability depends on staff and location, and our office will confirm the current option for your case.</p>
+<h2>Verification, rest and backup planning</h2>
+<p>Easy Hiring Pakistan checks identity documents, police character certificate and references through our office before placement. Contact details stay protected and private documents are never shown publicly. Read our <a href="../../safety-verification/">safety and verification process</a>. Also agree weekly rest, salary, payment day, notice period and commission wording before work starts. Ask our office what process applies if the helper is ill or the match is not right.</p>
+<h2>How families can start</h2>
+<p>Message our office with your city, parent age, mobility level, main daily needs, preferred hours and start date. Our office is at Office No 5, Sardar Arcade, G-11 Markaz, Islamabad, and serves Islamabad, Rawalpindi, Jhelum, Lahore, Abbottabad and Peshawar. You can also send the <a href="../../hire/">hire staff form</a> and our office will guide the next step.</p>
+""",
+"faqs":[
+("What is the difference between elder care and patient attendant support","Elder care focuses on daily routine, meals, companionship and light mobility help. A patient attendant gives closer help with movement, bathing, toilet support and hospital stays."),
+("When is nursing support needed instead of elder care","Nursing support is needed for clinical tasks such as injections, wound dressing, drip handling, tube feeding and medical assessment."),
+("How can families reduce fall risk at home","Keep walking paths clear, improve night lighting, use stable chairs, support bathroom safety, and agree who responds when the parent wakes at night."),
+("What verification is done for elder care staff","Our office checks identity documents, police character certificate and references before placement, while contact details stay protected."),
+]},
+]
+def article_schema(a,url):
+    return [{"@context":"https://schema.org","@type":"Article","headline":a["title"],"description":a["desc"],"image":BASE+"/images/blog/"+a["img"],"datePublished":"2026-12-20","dateModified":"2026-12-20","author":{"@type":"Organization","name":"Easy Hiring Pakistan"},"publisher":{"@type":"Organization","name":"Easy Hiring Pakistan","logo":{"@type":"ImageObject","url":BASE+"/images/logo.png"}},"mainEntityOfPage":url},
+    {"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":q,"acceptedAnswer":{"@type":"Answer","text":ans}} for q,ans in a["faqs"]]}]
+blog_cards="".join(f'<article class="card blog-card"><img src="../images/blog/{a["img"]}" alt="{a["alt"]}"><div class="blog-card-body"><h3>{a["title"]}</h3><p>{a["excerpt"]}</p><a href="{a["slug"]}/">Read the guide</a></div></article>' for a in ARTICLES)
+blog_body=f"""<section><div class="wrap"><p class="eyebrow">Hiring guides</p><h1>Easy Hiring Pakistan blog</h1><p>Practical guides for families hiring patient attendants, maids, drivers and elder care support in Pakistan. Each guide explains duties, verification and questions to agree before work starts.</p><div class="grid">{blog_cards}</div><div class="cta"><h2>Need help choosing staff</h2><p>Message our office with your city and requirement. Our office is at Office No 5, Sardar Arcade, G-11 Markaz, Islamabad.</p><div class="hero-actions">{wa_btn("Chat on WhatsApp")}<a class="btn alt" href="../hire/">Hire Staff</a></div></div></div></section>"""
+urls.append(page("blog/index.html","Blog, Easy Hiring Pakistan","Hiring guides for patient attendant, maid, driver and elder care support in Pakistan from Easy Hiring Pakistan.",blog_body,breadcrumbs=[("Home","/"),("Blog","/blog/")]))
+for a in ARTICLES:
+    url=BASE+"/blog/"+a["slug"]+"/"
+    faq_html="".join(f"<h3>{q}</h3><p>{ans}</p>" for q,ans in a["faqs"])
+    related="".join(f'<a href="../{x["slug"]}/">{x["title"]}</a>' for x in ARTICLES if x["slug"]!=a["slug"])
+    body=f"""<section><div class="wrap article-wrap"><p class="eyebrow">Hiring guide</p><h1>{a["title"]}</h1><p class="article-meta">Easy Hiring Pakistan, Office No 5, Sardar Arcade, G-11 Markaz, Islamabad</p><figure class="article-hero"><img src="../../images/blog/{a["img"]}" alt="{a["alt"]}"><figcaption class="caption">{a["caption"]}</figcaption></figure><div class="article-body">{a["body"]}<div class="callout"><h2>Talk to our office</h2><p>Send your city, role, duty hours and start date on WhatsApp. Our office will explain checking, current availability and the next step in plain words.</p><p>{wa_btn("Chat on WhatsApp")} <a class="btn alt" href="../../hire/">Hire Staff</a></p><p>Office No 5, Sardar Arcade, G-11 Markaz, Islamabad</p></div><h2>Frequently asked questions</h2>{faq_html}<h2>More hiring guides</h2><div class="related">{related}</div></div></div></section>"""
+    urls.append(page("blog/"+a["slug"]+"/index.html",a["title"]+", Easy Hiring Pakistan",a["desc"],body,schema=article_schema(a,url),og_image=BASE+"/images/blog/"+a["img"],breadcrumbs=[("Home","/"),("Blog","/blog/"),(a["title"],"/blog/"+a["slug"]+"/")]))
+
 open(os.path.join(ROOT,"styles.css"),"w").write(CSS)
 sitemap='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+"".join(f"<url><loc>{u}</loc></url>\n" for u in urls)+"</urlset>\n"
 open(os.path.join(ROOT,"sitemap.xml"),"w").write(sitemap)
