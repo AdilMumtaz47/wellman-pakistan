@@ -33,7 +33,7 @@ def page(path,title,desc,body,schema=None,crumb=None):
     url=BASE+("/" if path=="index.html" else "/"+path.replace("index.html",""))
     depth=path.count("/")
     rel="../"*depth if depth else "./"
-    sch={"@context":"https://schema.org","@type":"EmploymentAgency","name":"Easy Hiring Pakistan","url":BASE+"/","email":EMAIL,"telephone":"+923215252052","areaServed":CITIES,"logo":BASE+"/images/logo.jpg"}
+    sch={"@context":"https://schema.org","@type":"EmploymentAgency","name":"Easy Hiring Pakistan","url":BASE+"/","email":EMAIL,"telephone":"+923215252052","areaServed":CITIES,"logo":BASE+"/images/logo.png"}
     schemas=[sch]
     if schema: schemas.append(schema)
     if crumb: schemas.append({"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":BASE+"/"},{"@type":"ListItem","position":2,"name":crumb,"item":url}]})
@@ -54,12 +54,12 @@ def page(path,title,desc,body,schema=None,crumb=None):
 <meta property="og:description" content="{html.escape(desc)}">
 <meta property="og:type" content="website">
 <meta property="og:url" content="{url}">
-<meta property="og:image" content="{BASE}/images/logo.jpg">
+<meta property="og:image" content="{BASE}/images/logo.png">
 <link rel="stylesheet" href="{rel}styles.css">
 <script type="application/ld+json">{json.dumps(schemas)}</script>
 </head>
 <body>
-<header><div class="wrap bar"><a href="{rel}"><img src="{rel}images/logo.jpg" alt="Easy Hiring Pakistan logo"></a><div class="brand">Easy Hiring<small>Pakistan</small></div><nav>{navhtml}</nav></div></header>
+<header><div class="wrap bar"><a href="{rel}"><img src="{rel}images/logo.png" alt="Easy Hiring Pakistan logo"></a><div class="brand">Easy Hiring<small>Pakistan</small></div><nav>{navhtml}</nav></div></header>
 <main>{body}</main>
 <footer><div class="wrap cols"><div><strong>Easy Hiring Pakistan</strong><p>Trusted staff hiring and jobs service. Both sides talk to our office first, so contact details stay protected.</p><p><a href="{WA}">WhatsApp our office</a></p><p><a href="mailto:{EMAIL}">{EMAIL}</a></p></div><div><strong>Services</strong>{foot_cats}</div><div><strong>Cities</strong>{foot_cities}</div><div><strong>Company</strong><div><a href="{rel}about/">About</a></div><div><a href="{rel}apply/">Apply as Worker</a></div><div><a href="{rel}hire/">Hire Staff</a></div><div><a href="{rel}privacy/">Privacy Policy</a></div><div><a href="{rel}terms/">Terms</a></div></div></div></footer>
 <a class="float" href="{WA}">WhatsApp Us</a>
