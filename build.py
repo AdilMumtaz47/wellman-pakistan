@@ -3,16 +3,16 @@ ROOT=os.path.dirname(os.path.abspath(__file__))
 BASE="https://www.easyhiringpakistan.com"
 WA="https://wa.me/923215252052"
 EMAIL="easyhiringpakistan@gmail.com"
-CATS=[("nursing","Nursing Staff","Experienced and certified male and female nursing staff for comprehensive home nursing care of critically ill patients, available through our office subject to matching."),
-("patient-attendant","Patient Attendants","Experienced male and female patient attendants for comprehensive home care, timely medication, proper feeding and complete personal hygiene, available through our office subject to matching."),
-("elder-care","Elder Care","Experienced male and female elder care staff for companionship, friendly conversation, meal preparation and dedicated care at home, available through our office subject to matching."),
-("maid","House Maids","Female housemaid staff for household chores including kitchen management, dishwashing, laundry, ironing and sweeping and mopping, available through our office subject to matching."),
-("babysitter","Babysitter and Nannies","Dedicated female caregivers for complete childcare at home from newborns to age 10, including nutrition, playtime and hygiene, available through our office subject to matching."),
-("cook","Chef and Cook","Skilled male and female kitchen staff for complete kitchen management, from traditional Pakistani cuisine to Continental and fast food, available through our office subject to matching."),
-("batman","Batman and Helper","Male helper staff for household chores including kitchen management, dishwashing, laundry, ironing, shoe polishing and sweeping and mopping, available through our office subject to matching."),
-("driver","Driver","Experienced licensed drivers with complete knowledge of city routes for school pick and drop, family outings and daily office commutes, available through our office subject to matching."),
-("security-guards","Security Guards","Verified watchmen and security guards for corporate and residential clients, dedicated to their duties with excellence and reliability, available through our office subject to matching."),
-("office-staff","Office Staff","Staff for offices and companies including receptionists, data entry operators, office boys, sweepers and graphic designers, available through our office subject to matching.")]
+CATS=[("nursing","Nursing Staff","Immediate availability of experienced and certified male and female nursing staff for comprehensive home nursing care of critically ill patients including injections, wound dressing, Foley catheterization, NG tube management, and oxygen monitoring."),
+("patient-attendant","Patient Attendants","Immediate availability of experienced male and female patient attendants for comprehensive home care, ensuring timely medication, proper feeding, and complete personal hygiene."),
+("elder-care","Elder Care","Immediate availability of experienced male and female elder care staff for companionship, friendly conversation, meal preparation, and dedicated in home care."),
+("maid","House Maids","Immediate availability of female housemaid staff for household chores including kitchen management, dishwashing, laundry, ironing, and sweeping/mopping."),
+("babysitter","Babysitter and Nannies","Dedicated female caregivers for complete in-home childcare from newborns to age 10, managing nutrition, playtime, and hygiene."),
+("cook","Chef and Cook","Provision of skilled male and female kitchen staff for complete kitchen management, specializing in everything from traditional Pakistani cuisine to Continental and fast food."),
+("batman","Batman and Helper","Immediate availability of male housemaid staff for household chores including kitchen management, dishwashing, laundry, ironing, shoe polishing and sweeping/mopping."),
+("driver","Driver","Experienced, licensed drivers with complete knowledge of city routes, reliable for school pick-and-drop, family outings, and daily office commutes."),
+("security-guards","Security Guards","Providing verified watchmen and security guards for corporate and residential clients, dedicated to fulfilling their duties with utmost excellence and reliability."),
+("office-staff","Office Staff","Provision of in-house staff for offices and companies, including receptionists, data entry operators, office boys, sweepers, and graphic designers.")]
 CAT_DETAILS={
 "nursing":(["Home nursing care for critically ill patients","Injections given as directed by the treating doctor","Wound dressing and careful observation","Foley catheterization support by trained nursing staff","NG tube management support by trained nursing staff","Careful oxygen monitoring and timely reporting to the family"],"Families caring for a critically ill patient at home who needs trained nursing support beyond daily attendant care."),
 "patient-attendant":(["Timely medication reminders and support","Proper feeding and hydration support","Complete personal hygiene care","Help with bathing, dressing and movement","Company and observation during day or night duty"],"Patients recovering at home or in hospital who need steady daily care, hygiene support and a responsible attendant nearby."),
