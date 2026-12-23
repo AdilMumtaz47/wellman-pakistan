@@ -175,7 +175,7 @@ faqs=[("How do I hire staff through Easy Hiring Pakistan","Message our office on
 ("What checks are done before placement","Our office checks identity documents, police character certificate and references before placement. Private documents are never shown on this website."),
 ("Which cities do you serve","We serve Islamabad, Rawalpindi, Jhelum, Lahore, Sargodha, Faisalabad, Multan, Abbottabad and Peshawar."),
 ("Which staff roles are available","Nursing staff, patient attendants, elder care, house maids, babysitter and nannies, chef and cook, batman and helper, driver, security guards and office staff roles are available through our office."),
-("How do workers apply for a job","Workers send the application form or message our office on WhatsApp. The office checks documents and calls the worker when a suitable job comes."),
+("How do workers apply for a job","Workers can send the Application Form, discuss WhatsApp Chat, Call or visit our office for registration purposes with all necessary documents."),
 ("Is there a fee","Any initial fee or commission policy is confirmed clearly by our office before placement. No payment is taken through this website.")]
 faq_body="<section><div class='wrap faq-page'><h1>Frequently asked questions</h1>"+"".join(f"<h2>{q}</h2><p>{a}</p>" for q,a in faqs)+"<p>"+wa_btn("Ask on WhatsApp")+"</p></div></section>"
 faq_schema={"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":q,"acceptedAnswer":{"@type":"Answer","text":a}} for q,a in faqs]}
