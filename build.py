@@ -164,10 +164,10 @@ def phase_two_form(path,title,desc,heading,intro,kind):
     cities="".join(f"<option>{c}</option>" for c in CITIES)
     account=f"""
 <fieldset><legend>Account details for phase two</legend>
-<p class="form-note">Account signup is being prepared. For now this form sends your details to our office on WhatsApp. No password is collected and no verification code is sent from this page yet. You can also open the <a href="../sign-up/">Sign Up page</a> or the <a href="../sign-in/">Sign In page</a> to review the account steps.</p>
+<p class="form-note">Sign in with an email code so your details save in your account, then WhatsApp also sends your message to our office. No password is collected. You can also open the <a href="../sign-up/">Sign Up page</a> or the <a href="../sign-in/">Sign In page</a> to review the account steps.</p>
 <div class="form-grid">
-<div><label for="email">Email address <span class="required-mark">*</span></label><input id="email" name="email" type="email" autocomplete="email" required><p class="field-help">Your verification code will come to this email when account signup opens.</p></div>
-<div><label for="verification_code">Email verification code</label><input id="verification_code" name="verification_code" inputmode="numeric" autocomplete="one-time-code" placeholder="Code step opens with account signup" disabled></div>
+<div><label for="email">Email address <span class="required-mark">*</span></label><input id="email" name="email" type="email" autocomplete="email" required><p class="field-help">Tap Send Code and the six digit code will come to this email.</p></div>
+<div><label for="verification_code">Email verification code</label><input id="verification_code" name="verification_code" inputmode="numeric" autocomplete="one-time-code" placeholder="Six digit code from your email"><p class="field-help"><button class="btn alt" type="button" data-send-code>Send Code to My Email</button></p></div>
 <div><label for="city">City <span class="required-mark">*</span></label><select id="city" name="city" required>{cities}<option>Other city</option></select></div>
 <div><label for="area">Area <span class="required-mark">*</span></label><input id="area" name="area" autocomplete="address-level3" placeholder="For example G 11, DHA, Model Town" required></div>
 </div></fieldset>"""
@@ -209,7 +209,7 @@ def phase_two_form(path,title,desc,heading,intro,kind):
 <div class="full"><label for="experience">Experience <span class="required-mark">*</span></label><textarea id="experience" name="experience" rows="5" placeholder="Write your work experience, duties handled and years of experience" required></textarea></div>
 </div></fieldset>
 <fieldset><legend>Documents ready for office checking</legend>
-<p class="form-note">Select document files only to confirm they are ready on your phone. Files are not uploaded to this website in this stage. Our office will guide you on safe document sharing for registration and verification.</p>
+<p class="form-note">When you submit with your email code, document files upload to private office storage and are never shown publicly. Our office checks them for registration and verification.</p>
 <div class="doc-grid">
 <div class="doc-box"><label for="cnic_front">CNIC front side <span class="required-mark">*</span></label><input id="cnic_front" name="cnic_front" type="file" accept="image/*,.pdf" required><p class="file-name" data-file-name="cnic_front">No file selected</p></div>
 <div class="doc-box"><label for="cnic_back">CNIC back side <span class="required-mark">*</span></label><input id="cnic_back" name="cnic_back" type="file" accept="image/*,.pdf" required><p class="file-name" data-file-name="cnic_back">No file selected</p></div>
@@ -236,35 +236,19 @@ var dob=document.getElementById("date_of_birth");
 var age=document.getElementById("age");
 function updateAge(){if(!dob||!age)return;if(!dob.value){age.value="";return;}var birth=new Date(dob.value+"T00:00:00");var today=new Date();var years=today.getFullYear()-birth.getFullYear();var month=today.getMonth()-birth.getMonth();if(month<0||(month===0&&today.getDate()<birth.getDate()))years--;age.value=years>=0?years:"";}
 if(dob){dob.max=new Date().toISOString().slice(0,10);dob.addEventListener("change",updateAge);dob.addEventListener("input",updateAge);}
-form.querySelectorAll('input[type="file"]').forEach(function(input){input.addEventListener("change",function(){var label=form.querySelector('[data-file-name="'+input.id+'"]');if(label){label.textContent=input.files.length?input.files[0].name+" selected, not uploaded":"No file selected";}});});
+form.querySelectorAll('input[type="file"]').forEach(function(input){input.addEventListener("change",function(){var label=form.querySelector('[data-file-name="'+input.id+'"]');if(label){label.textContent=input.files.length?input.files[0].name+" selected for private upload":"No file selected";}});});
 function value(id){var el=document.getElementById(id);return el?el.value.trim():"";}
 function line(label,id){var v=value(id);return v?label+": "+v:"";}
-form.addEventListener("submit",function(event){
-event.preventDefault();updateAge();
-if(age&&age.value&&(Number(age.value)<18||Number(age.value)>70)){alert("Please check date of birth. Age must be between 18 and 70 for this form.");dob.focus();return;}
-if(!form.checkValidity()){form.reportValidity();return;}
-var kind=form.getAttribute("data-form-kind");
-var lines=[];
-if(kind==="client"){
-lines=["Assalamualaikum, I want to hire staff through Easy Hiring Pakistan.",line("Category","service"),line("Name","first_name")+" "+value("second_name"),line("Mobile","phone"),line("Email","email"),line("City","city"),line("Area","area"),line("Duty type","duty_type"),line("Timings","timings"),line("Offered salary","salary"),line("Start date","start_date"),line("Staff needed","people"),line("Requirement","message")];
-}else{
-var docs=[];
-[["cnic_front","CNIC front ready"],["cnic_back","CNIC back ready"],["photo","Photo ready"],["driving_licence","Driving licence ready"],["police_certificate","Police character certificate ready"]].forEach(function(pair){var el=document.getElementById(pair[0]);if(el&&el.files.length)docs.push(pair[1]);});
-lines=["Assalamualaikum, I want to register for work through Easy Hiring Pakistan.",line("Category","service"),line("Name","first_name")+" "+value("second_name"),line("Father or spouse name","guardian_name"),line("Age","age"),line("Mobile","phone"),line("Email","email"),line("City","city"),line("Area","area"),line("Qualifications","qualifications"),line("Experience","experience"),line("Expected salary","expected_salary"),"Documents: "+docs.join(", "),"CNIC and document files are ready for office checking. Please guide me on safe sharing."];
-}
-var message=lines.filter(Boolean).join("\n");
-window.open("https://wa.me/923215252052?text="+encodeURIComponent(message),"_blank","noopener");
-});
 })();
 </script>"""
     body=f"""<section><div class="wrap"><h1>{heading}</h1><p>{intro}</p><p class="form-note">{intro_note}</p>
 <form id="phase-two-form" data-form-kind="{kind}" novalidate>
 {fields}
-<div class="form-actions"><button class="btn" type="submit">{submit}</button><a class="btn alt" href="{WA}">Chat on WhatsApp</a></div>
+<div class="form-actions"><button class="btn" type="submit">{submit}</button><a class="btn alt" href="{WA}">Chat on WhatsApp</a></div><div class="auth-status" id="form-status" tabindex="-1" aria-live="polite" hidden></div>
 <p class="field-help">Fields marked with a star are required. Please review the WhatsApp message before sending.</p>
 </form>
 <p>Office address is Office No 5, Sardar Arcade, G 11 Markaz, Islamabad. You can also call or visit our office for registration guidance.</p>
-</div></section>{script}"""
+</div></section>{script}<script src="../supabase-config.js"></script><script type="module" src="../supabase-app.js"></script>"""
     return page(path,title,desc,body,crumb=heading)
 urls.append(phase_two_form("apply/index.html","Apply as Worker, Easy Hiring Pakistan","Apply for staff jobs through Easy Hiring Pakistan with protected contact details, document readiness and office verification.","Apply as worker","Tell our office about yourself and your work experience. Your contact details stay protected and are shared with a client only with your explicit consent.","staff"))
 urls.append(phase_two_form("hire/index.html","Hire Staff, Easy Hiring Pakistan","Hire checked staff through Easy Hiring Pakistan with a simple requirement form and protected contact details.","Hire staff","Tell our office what staff you need. We will guide you about suitable checked staff, duties, salary and the next step.","client"))
@@ -273,28 +257,28 @@ def account_page(kind):
     signup=kind=="signup"
     cities="".join(f"<option>{c}</option>" for c in CITIES)
     heading="Sign Up" if signup else "Sign In"
-    intro=("Create your Easy Hiring Pakistan account details for review. Choose whether you are a client hiring staff or staff looking for work, then add your name, email, city and area." if signup else "Sign in with your email address and verification code when account access opens. Choose whether you are a client hiring staff or staff looking for work.")
+    intro=("Create your Easy Hiring Pakistan account details for review. Choose whether you are a client hiring staff or staff looking for work, then add your name, email, city and area." if signup else "Sign in with your email address and the six digit verification code sent to your email. Choose whether you are a client hiring staff or staff looking for work.")
     choice_legend="I am signing up as" if signup else "I am signing in as"
     if signup:
         fields=f"""
 <fieldset><legend>Your account details</legend><div class="form-grid">
 <div><label for="first_name">First name <span class="required-mark">*</span></label><input id="first_name" name="first_name" autocomplete="given-name" required></div>
 <div><label for="second_name">Second name <span class="required-mark">*</span></label><input id="second_name" name="second_name" autocomplete="family-name" required></div>
-<div class="full"><label for="email">Email address <span class="required-mark">*</span></label><input id="email" name="email" type="email" autocomplete="email" required><p class="field-help">Your verification code will come to this email when account signup opens.</p></div>
+<div class="full"><label for="email">Email address <span class="required-mark">*</span></label><input id="email" name="email" type="email" autocomplete="email" required><p class="field-help">Your six digit verification code will come to this email.</p></div>
 <div><label for="city">City <span class="required-mark">*</span></label><select id="city" name="city" required>{cities}<option>Other city</option></select></div>
 <div><label for="area">Area <span class="required-mark">*</span></label><input id="area" name="area" autocomplete="address-level3" placeholder="For example G 11, DHA, Model Town" required></div>
-<div class="full"><label for="verification_code">Email verification code</label><input id="verification_code" name="verification_code" inputmode="numeric" autocomplete="one-time-code" placeholder="Code step opens with account signup" disabled><p class="field-help">This code field is a preview only in this stage.</p></div>
+<div class="full"><label for="verification_code">Email verification code</label><input id="verification_code" name="verification_code" inputmode="numeric" autocomplete="one-time-code" placeholder="Six digit code from your email" disabled><p class="field-help">Tap the button below first and we will email your code.</p></div>
 </div></fieldset>"""
-        submit="Preview Sign Up Step"
+        submit="Send Code to My Email"
         switch_text="Already have an account"
         switch_link='<a href="../sign-in/">Sign In</a>'
     else:
         fields="""
 <fieldset><legend>Your sign in details</legend><div class="form-grid">
 <div class="full"><label for="email">Email address <span class="required-mark">*</span></label><input id="email" name="email" type="email" autocomplete="email" required><p class="field-help">Use the same email address you used for sign up.</p></div>
-<div class="full"><label for="verification_code">Email verification code</label><input id="verification_code" name="verification_code" inputmode="numeric" autocomplete="one-time-code" placeholder="Code step opens with account sign in" disabled><p class="field-help">This code field is a preview only in this stage. No password is collected.</p></div>
+<div class="full"><label for="verification_code">Email verification code</label><input id="verification_code" name="verification_code" inputmode="numeric" autocomplete="one-time-code" placeholder="Six digit code from your email" disabled><p class="field-help">Tap the button below first and we will email your code. No password is collected.</p></div>
 </div></fieldset>"""
-        submit="Preview Sign In Step"
+        submit="Send Code to My Email"
         switch_text="New to Easy Hiring Pakistan"
         switch_link='<a href="../sign-up/">Sign Up</a>'
     script=r"""
@@ -312,24 +296,11 @@ next.textContent=staff?"Continue to Apply as Worker":"Continue to Hire Staff";
 }
 form.querySelectorAll('input[name="account_type"]').forEach(function(input){input.addEventListener("change",updateNext);});
 updateNext();
-form.addEventListener("submit",function(event){
-event.preventDefault();
-if(!form.checkValidity()){form.reportValidity();return;}
-var staff=selectedType()==="staff";
-var signup=form.getAttribute("data-account-kind")==="signup";
-if(signup){
-status.textContent=staff?"Preview only. The account backend is still pending, so no verification code was sent and no account was created. Please continue with the worker application form for now and our office will guide you.":"Preview only. The account backend is still pending, so no verification code was sent and no account was created. Please continue with the hire staff form for now and our office will guide you.";
-}else{
-status.textContent=staff?"Preview only. The account backend is still pending, so no verification code was sent and no sign in was completed. Please continue with the worker application form or message our office for guidance.":"Preview only. The account backend is still pending, so no verification code was sent and no sign in was completed. Please continue with the hire staff form or message our office for guidance.";
-}
-status.hidden=false;
-status.focus();
-});
 })();
 </script>"""
     body=f"""<section><div class="wrap auth-page"><p class="eyebrow">Easy Hiring Pakistan account</p><h1>{heading}</h1><p>{intro}</p>
 <form id="account-form" data-account-kind="{kind}" novalidate>
-<p class="form-note">Account backend is pending. This page is a front end preview for review, and no email code is sent yet.</p>
+<p class="form-note">We email a six digit code for sign in. No password is collected.</p>
 <fieldset><legend>{choice_legend}</legend><div class="account-choice">
 <label class="account-option"><input type="radio" name="account_type" value="client" checked><span><strong>Client</strong><span>I want to hire staff through the office.</span></span></label>
 <label class="account-option"><input type="radio" name="account_type" value="staff"><span><strong>Staff</strong><span>I am looking for work through the office.</span></span></label>
@@ -340,7 +311,7 @@ status.focus();
 <div class="auth-links"><span>{switch_text}</span>{switch_link}<a href="../hire/">Hire Staff</a><a href="../apply/">Apply as Worker</a></div>
 </form>
 <p>Office address is Office No 5, Sardar Arcade, G 11 Markaz, Islamabad. You can also message our office on WhatsApp for guidance.</p>
-</div></section>{script}"""
+</div></section>{script}<script src="../supabase-config.js"></script><script type="module" src="../supabase-app.js"></script>"""
     if signup:
         return page("sign-up/index.html","Sign Up, Easy Hiring Pakistan","Sign up as a client or staff member at Easy Hiring Pakistan with email verification, city and area details.",body,crumb="Sign Up")
     return page("sign-in/index.html","Sign In, Easy Hiring Pakistan","Sign in as a client or staff member at Easy Hiring Pakistan with email verification when account access opens.",body,crumb="Sign In")
