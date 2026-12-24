@@ -116,10 +116,28 @@ async function sendOtp(supabase, email, role, signup) {
   });
   if (error) throw error;
 }
-async function verifyOtp(supabase, email, token) {
-  const { data, error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
-  if (error) throw error;
-  return data.user;
+async function verifyOtp(supabase, email, token, signup) {
+  const cleanToken = String(token || "").replace(/\D/g, "");
+  // A code can be consumed and a session created even when a duplicate
+  // submit or a slow response makes Supabase report the token as expired.
+  // Always trust a matching live session over that stale error.
+  const existing = await currentUser(supabase);
+  if (existing && (!existing.email || existing.email.toLowerCase() === email.toLowerCase())) {
+    return existing;
+  }
+  const types = signup ? ["email", "signup"] : ["email"];
+  let lastError = null;
+  for (const type of types) {
+    const { data, error } = await supabase.auth.verifyOtp({ email, token: cleanToken, type });
+    if (!error && data && data.user) return data.user;
+    lastError = error;
+    const sessionUser = await currentUser(supabase);
+    if (sessionUser && (!sessionUser.email || sessionUser.email.toLowerCase() === email.toLowerCase())) {
+      return sessionUser;
+    }
+    if (!/expired|invalid|token|otp/i.test((error && error.message) || "")) break;
+  }
+  throw lastError || new Error("The code could not be verified. Please request a new code.");
 }
 async function currentUser(supabase) {
   const { data } = await supabase.auth.getSession();
@@ -283,8 +301,11 @@ if (accountForm) {
     phoneInput.value = digits.length > 4 ? digits.slice(0, 4) + "-" + digits.slice(4) : digits;
   });
   let codeSent = false;
+  let busy = false;
+  let completed = false;
   accountForm.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (busy || completed) return;
     if (!accountForm.checkValidity()) { accountForm.reportValidity(); return; }
     const roleInput = accountForm.querySelector('input[name="account_type"]:checked');
     const role = roleInput ? roleInput.value : "client";
@@ -294,39 +315,61 @@ if (accountForm) {
       return;
     }
     const submit = accountForm.querySelector('button[type="submit"]');
+    busy = true;
     submit.disabled = true;
     try {
       const supabase = await getClient();
       if (!codeSent) {
+        // Already signed in with this email means no new code is needed.
+        const existing = await currentUser(supabase);
+        if (existing && existing.email && existing.email.toLowerCase() === email.toLowerCase() && !signup) {
+          completed = true;
+          setStatus("You are already signed in. Taking you back to your form.");
+          window.location.replace(next ? "../" + next + "/" : formPath(role));
+          return;
+        }
         await sendOtp(supabase, email, role, signup);
         codeSent = true;
         const code = document.getElementById("verification_code");
-        if (code) { code.disabled = false; code.required = true; code.focus(); }
+        if (code) { code.disabled = false; code.required = true; code.value = ""; code.focus(); }
         submit.textContent = signup ? "Verify Code and Create Account" : "Verify Code and Sign In";
-        setStatus("Code sent to " + email + ". Write the six digit code and tap verify.");
+        setStatus("Code sent to " + email + ". Write the newest six digit code and tap verify once.");
       } else {
-        const user = await verifyOtp(supabase, email, val("verification_code"));
+        submit.textContent = "Checking your code";
+        const user = await verifyOtp(supabase, email, val("verification_code"), signup);
+        completed = true;
+        // Profile saving must never turn a successful sign in into an error.
+        try { await saveProfile(supabase, user, role, signup); } catch (profileError) {}
         if (signup) {
-          await saveProfile(supabase, user, role, true);
           sessionStorage.setItem("easyHiringAccountEmail", email);
           await supabase.auth.signOut();
           setStatus("Account created. Taking you to sign in with the same account.");
-          window.location.href = accountPath("sign-in", next || (role === "staff" ? "apply" : "hire"), role, true);
+          window.location.replace(accountPath("sign-in", next || (role === "staff" ? "apply" : "hire"), role, true));
         } else {
-          await saveProfile(supabase, user, role, false);
           sessionStorage.removeItem("easyHiringAccountEmail");
           setStatus("Signed in. Taking you back to your form.");
-          window.location.href = next ? "../" + next + "/" : formPath(role);
+          window.location.replace(next ? "../" + next + "/" : formPath(role));
         }
       }
     } catch (error) {
-      const message = error.message || "Please try again.";
-      if (!signup && /not found|signups not allowed|user/i.test(message)) {
-        setStatus("This email does not have an account yet. Please sign up first, then sign in with the same account. " + message);
+      const message = (error && error.message) || "Please try again.";
+      if (codeSent && /expired|invalid|token|otp/i.test(message)) {
+        // The old code is dead, so the next tap must send a fresh code
+        // instead of checking the same code again.
+        codeSent = false;
+        const code = document.getElementById("verification_code");
+        if (code) { code.value = ""; code.required = false; }
+        submit.textContent = "Send a New Code to My Email";
+        setStatus("That code has expired or was already used. Tap the button to get a new code, then write the newest code from your email.");
+      } else if (!signup && /not found|signups not allowed/i.test(message)) {
+        setStatus("This email does not have an account yet. Please sign up first, then sign in with the same account.");
       } else {
-        setStatus("Something did not work. " + message);
+        setStatus("Something did not work. Please try again. " + message);
       }
-    } finally { submit.disabled = false; }
+    } finally {
+      busy = false;
+      if (!completed) submit.disabled = false;
+    }
   });
 }
 
