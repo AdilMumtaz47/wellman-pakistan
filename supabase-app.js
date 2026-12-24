@@ -34,17 +34,25 @@ function numberOrNull(text) {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 // Insert or upsert while tolerating optional columns that may not exist yet.
-// If PostgREST reports an unknown column, that key is dropped and retried.
+// Only a schema cache error drops a column. Any other error, such as a
+// permission, constraint or network error, is reported as it is, so a
+// failed save can never look like a successful one.
+function unknownColumn(error) {
+  const message = (error && error.message) || "";
+  if (!/schema cache|PGRST204|could not find/i.test(message + " " + ((error && error.code) || ""))) return "";
+  const match = /'([a-z_]+)' column/i.exec(message);
+  return match ? match[1] : "";
+}
 async function writeRow(supabase, table, payload, upsert) {
   const row = { ...payload };
-  for (let attempt = 0; attempt < 12; attempt++) {
+  Object.keys(row).forEach((key) => { if (row[key] === undefined) delete row[key]; });
+  for (let attempt = 0; attempt < 24; attempt++) {
     const query = upsert
-      ? supabase.from(table).upsert(row, { onConflict: "id" })
-      : supabase.from(table).insert(row);
-    const { error } = await query;
-    if (!error) return;
-    const match = /'([a-z_]+)' column|column "?([a-z_]+)"?/i.exec(error.message || "");
-    const column = match && (match[1] || match[2]);
+      ? supabase.from(table).upsert(row, { onConflict: "id" }).select("*")
+      : supabase.from(table).insert(row).select("*");
+    const { data, error } = await query;
+    if (!error) return data && data[0] ? data[0] : row;
+    const column = unknownColumn(error);
     if (column && column in row && column !== "id") { delete row[column]; continue; }
     throw error;
   }
@@ -52,14 +60,14 @@ async function writeRow(supabase, table, payload, upsert) {
 }
 async function updateRow(supabase, table, id, ownerColumn, ownerId, payload) {
   const row = { ...payload };
-  for (let attempt = 0; attempt < 12; attempt++) {
-    const { data, error } = await supabase.from(table).update(row).eq("id", id).eq(ownerColumn, ownerId).select("id");
+  Object.keys(row).forEach((key) => { if (row[key] === undefined) delete row[key]; });
+  for (let attempt = 0; attempt < 24; attempt++) {
+    const { data, error } = await supabase.from(table).update(row).eq("id", id).eq(ownerColumn, ownerId).select("*");
     if (!error) {
       if (!data || !data.length) throw new Error("This form could not be found in your account.");
-      return;
+      return data[0];
     }
-    const match = /'([a-z_]+)' column|column "?([a-z_]+)"?/i.exec(error.message || "");
-    const column = match && (match[1] || match[2]);
+    const column = unknownColumn(error);
     if (column && column in row) { delete row[column]; continue; }
     throw error;
   }
@@ -79,7 +87,9 @@ async function saveProfile(supabase, user, role, forceRole) {
     email: user.email || val("email") || existing.email,
     full_name: [first, second].filter(Boolean).join(" ") || meta.full_name || existing.full_name || undefined,
     phone: val("phone") || meta.phone || existing.phone || undefined,
-    role: forceRole ? role : (existing.role || role || meta.role || undefined),
+    // An admin account stays admin even if the person picks Client or
+    // Staff on the sign up or sign in form.
+    role: existing.role === "admin" ? "admin" : (forceRole ? role : (existing.role || role || meta.role || undefined)),
     city: val("city") || meta.city || existing.city || undefined
   };
   Object.keys(core).forEach((key) => { if (core[key] === undefined) delete core[key]; });
@@ -224,23 +234,35 @@ async function uploadDocuments(supabase, user) {
     if (!input || !input.files.length) continue;
     const file = input.files[0];
     if (file.size > 10 * 1024 * 1024) throw new Error(file.name + " is larger than 10 MB. Please choose a smaller file.");
+    const okType = id === "photo"
+      ? /^image\/(jpeg|png|webp|gif)$/i.test(file.type) || /\.(jpe?g|png|webp|gif)$/i.test(file.name)
+      : /^(image\/(jpeg|png|webp|gif)|application\/pdf)$/i.test(file.type) || /\.(jpe?g|png|webp|gif|pdf)$/i.test(file.name);
+    if (!okType) throw new Error(file.name + " is not a supported file. Please use a JPG or PNG photo" + (id === "photo" ? "." : " or a PDF file."));
     const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
     const path = user.id + "/" + id + "-" + Date.now() + "-" + safe;
-    const { error } = await supabase.storage.from("documents").upload(path, file, { upsert: false });
-    if (error) throw error;
+    let result = await supabase.storage.from("documents").upload(path, file, { upsert: false, contentType: file.type || undefined });
+    if (result.error && isNetworkError(result.error)) {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      result = await supabase.storage.from("documents").upload(path, file, { upsert: true, contentType: file.type || undefined });
+    }
+    if (result.error) throw new Error("Document " + file.name + " could not upload. " + result.error.message);
     paths[id] = path;
   }
   return paths;
 }
 async function savePhaseForm(supabase, user, kind, editId, existingDocs) {
-  await saveProfile(supabase, user, kind === "client" ? "client" : "staff", false);
+  // Profile saving is helpful but must never block the actual form.
+  // A profile error here once stopped the application insert entirely,
+  // so the office dashboard stayed empty while WhatsApp still opened.
+  try { await saveProfile(supabase, user, kind === "client" ? "client" : "staff", false); } catch (profileError) {}
   if (kind === "client") {
     const payload = {
       client_id: user.id,
       title: val("service") + " required in " + val("city"),
       role_needed: val("service"),
       description: [val("message"), "Area: " + val("area"), "Timings: " + val("timings"),
-        "Offered salary: " + val("salary"), "Start date: " + (val("start_date") || "Not given"),
+        "Duty type: " + val("duty_type"), "Offered salary: " + val("salary"),
+        "Start date: " + (val("start_date") || "Not given"),
         "Mobile: " + val("phone"), "Email: " + val("email")].join("\n"),
       city: val("city"),
       area: val("area"),
@@ -253,37 +275,50 @@ async function savePhaseForm(supabase, user, kind, editId, existingDocs) {
       timings: val("timings"),
       start_date: val("start_date") || undefined,
       phone: val("phone"),
-      email: val("email")
-    };
-    if (editId) { payload.status = "new"; await updateRow(supabase, "client_requirements", editId, "client_id", user.id, payload); }
-    else await writeRow(supabase, "client_requirements", payload, false);
-  } else {
-    const uploaded = await uploadDocuments(supabase, user);
-    const docs = { ...(existingDocs || {}), ...uploaded };
-    const payload = {
-      applicant_id: user.id,
-      full_name: val("first_name") + " " + val("second_name"),
-      guardian_name: val("guardian_name"),
-      date_of_birth: val("date_of_birth") || undefined,
-      age: numberOrNull(val("age")),
-      cnic: val("cnic"),
-      phone: val("phone"),
       email: val("email"),
-      city: val("city"),
-      area: val("area"),
-      role_applied: val("service"),
-      qualifications: val("qualifications"),
-      experience: [val("experience"), "Qualifications: " + val("qualifications"),
-        "Father or spouse name: " + val("guardian_name"), "Age: " + val("age"),
-        "City: " + val("city"), "Area: " + val("area"), "Mobile: " + val("phone"),
-        "Email: " + val("email")].join("\n"),
-      expected_salary: numberOrNull(val("expected_salary")),
-      document_path: Object.values(docs).join(",") || undefined,
-      documents: docs
+      status: "new"
     };
-    if (editId) { payload.status = "new"; await updateRow(supabase, "staff_applications", editId, "applicant_id", user.id, payload); }
-    else await writeRow(supabase, "staff_applications", payload, false);
+    if (editId) return updateRow(supabase, "client_requirements", editId, "client_id", user.id, payload);
+    return writeRow(supabase, "client_requirements", payload, false);
   }
+  const payload = {
+    applicant_id: user.id,
+    full_name: (val("first_name") + " " + val("second_name")).trim(),
+    guardian_name: val("guardian_name"),
+    date_of_birth: val("date_of_birth") || undefined,
+    age: numberOrNull(val("age")),
+    cnic: val("cnic"),
+    phone: val("phone"),
+    email: val("email"),
+    city: val("city"),
+    area: val("area"),
+    role_applied: val("service"),
+    qualifications: val("qualifications"),
+    experience: [val("experience"), "Qualifications: " + val("qualifications"),
+      "Father or spouse name: " + val("guardian_name"), "Age: " + val("age"),
+      "City: " + val("city"), "Area: " + val("area"), "Mobile: " + val("phone"),
+      "Email: " + val("email")].join("\n"),
+    expected_salary: numberOrNull(val("expected_salary")),
+    status: "new"
+  };
+  // Save the application row first, then upload documents, then attach
+  // the document paths. If an upload fails the office still sees the
+  // application, and the person gets a clear error instead of a false
+  // success. Existing documents stay attached on edit and resubmit.
+  const saved = editId
+    ? await updateRow(supabase, "staff_applications", editId, "applicant_id", user.id, payload)
+    : await writeRow(supabase, "staff_applications", payload, false);
+  const rowId = (saved && saved.id) || editId;
+  setStatus("Your application is saved. Uploading your documents privately now. Please keep this page open.");
+  const uploaded = await uploadDocuments(supabase, user);
+  const docs = { ...(existingDocs || {}), ...uploaded };
+  if (rowId && Object.keys(docs).length) {
+    await updateRow(supabase, "staff_applications", rowId, "applicant_id", user.id, {
+      document_path: Object.values(docs).join(","),
+      documents: docs
+    });
+  }
+  return saved;
 }
 
 
@@ -296,13 +331,12 @@ async function updateHeaderAuth() {
     const user = await currentUser(supabase);
     if (!user) return;
     const home = box.dataset.home || "./";
-    let role = user.user_metadata && user.user_metadata.role;
-    if (!role) {
-      try {
-        const { data } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
-        role = data && data.role;
-      } catch (error) {}
-    }
+    let role = "";
+    try {
+      const { data } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
+      role = data && data.role;
+    } catch (error) {}
+    if (!role) role = user.user_metadata && user.user_metadata.role;
     const form = role === "admin" ? "admin/" : "account/";
     box.innerHTML =
       '<a class="auth-btn auth-signin" href="' + home + form + '" title="' + (user.email || "Your account") + '">' +
@@ -503,7 +537,7 @@ if (phaseForm) {
           const names = String(row.full_name || "").split(" ");
           set("first_name", names[0]); set("second_name", names.slice(1).join(" "));
           set("guardian_name", row.guardian_name || packed(row.experience, "Father or spouse name"));
-          set("date_of_birth", row.date_of_birth); set("age", row.age || packed(row.experience, "Age"));
+          set("date_of_birth", row.date_of_birth ? String(row.date_of_birth).slice(0, 10) : ""); set("age", row.age || packed(row.experience, "Age"));
           set("cnic", row.cnic); set("phone", row.phone || packed(row.experience, "Mobile"));
           set("city", row.city); set("area", row.area || packed(row.experience, "Area"));
           set("service", row.role_applied); set("expected_salary", row.expected_salary);
@@ -541,38 +575,90 @@ if (phaseForm) {
     window.location.replace(accountPath("sign-up", next, role));
   });
 
+  let submitting = false;
   phaseForm.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const age = document.getElementById("age");
-    const dob = document.getElementById("date_of_birth");
-    if (age && age.value && (Number(age.value) < 18 || Number(age.value) > 70)) {
-      alert("Please check date of birth. Age must be between 18 and 70 for this form.");
-      if (dob) dob.focus();
+    if (submitting) return;
+    // Clear checks first, with the reason shown on the page. A silent
+    // browser validation bubble on a file or consent field once made
+    // submit look like it did nothing at all.
+    const fail = (message, id) => {
+      setStatus(message);
+      const el = id && document.getElementById(id);
+      if (el) { el.focus(); el.scrollIntoView({ behavior: "smooth", block: "center" }); }
+    };
+    let existingDocs = {};
+    try { existingDocs = JSON.parse(phaseForm.dataset.existingDocs || "{}"); } catch (e) {}
+    if (kind === "staff") {
+      const dob = document.getElementById("date_of_birth");
+      const age = document.getElementById("age");
+      if (dob && dob.value && age && !age.value) {
+        const birth = new Date(dob.value + "T00:00:00");
+        const today = new Date();
+        let years = today.getFullYear() - birth.getFullYear();
+        if (today.getMonth() < birth.getMonth() || (today.getMonth() === birth.getMonth() && today.getDate() < birth.getDate())) years--;
+        age.value = years >= 0 ? years : "";
+      }
+      if (age && age.value && (Number(age.value) < 18 || Number(age.value) > 70)) {
+        fail("Please check date of birth. Age must be between 18 and 70 for this form.", "date_of_birth");
+        return;
+      }
+      if (!/^03[0-9]{2}-[0-9]{7}$/.test(val("phone"))) { fail("Please write your mobile number like 0300-1234567.", "phone"); return; }
+      if (!/^[0-9]{5}-[0-9]{7}-[0-9]$/.test(val("cnic"))) { fail("Please write the full CNIC number. Dashes are added automatically.", "cnic"); return; }
+      for (const [id, labelText] of [["cnic_front", "CNIC front side"], ["cnic_back", "CNIC back side"], ["photo", "recent photo"]]) {
+        const input = document.getElementById(id);
+        if ((!input || !input.files.length) && !existingDocs[id]) {
+          fail("Please choose your " + labelText + " file before submitting.", id);
+          return;
+        }
+        if (input && input.files.length && input.files[0].size > 10 * 1024 * 1024) {
+          fail(input.files[0].name + " is larger than 10 MB. Please choose a smaller file.", id);
+          return;
+        }
+      }
+      const consent = document.getElementById("consent");
+      if (consent && !consent.checked) { fail("Please tick the confirmation box before submitting.", "consent"); return; }
+    } else if (!/^03[0-9]{2}-[0-9]{7}$/.test(val("phone"))) {
+      fail("Please write your mobile number like 0300-1234567.", "phone");
       return;
     }
-    if (!phaseForm.checkValidity()) { phaseForm.reportValidity(); return; }
+    if (!phaseForm.checkValidity()) {
+      const invalid = phaseForm.querySelector(":invalid");
+      const labelEl = invalid && invalid.id ? phaseForm.querySelector('label[for="' + invalid.id + '"]') : null;
+      fail("Please complete this field before submitting" + (labelEl ? ", " + labelEl.textContent.replace(/\s*\*\s*$/, "").trim() : "") + ".", invalid && invalid.id);
+      phaseForm.reportValidity();
+      return;
+    }
     const submit = phaseForm.querySelector('button[type="submit"]');
+    const originalText = submit.textContent;
+    submitting = true;
     submit.disabled = true;
+    submit.textContent = "Saving your form";
+    setStatus("Saving your form in your account. Please keep this page open.");
     let auth = null;
     try {
       auth = await requireSignedIn();
       if (!auth) return;
-      let existingDocs = {};
-      try { existingDocs = JSON.parse(phaseForm.dataset.existingDocs || "{}"); } catch (e) {}
       await savePhaseForm(auth.supabase, auth.user, kind, phaseForm.dataset.editId || "", existingDocs);
       setStatus("Saved in your account. WhatsApp is opening so our office also receives your message. Taking you to your dashboard.");
       openWhatsApp(kind);
       setTimeout(() => { window.location.href = "../account/?submitted=1"; }, 900);
     } catch (error) {
       if (!auth) {
-        setStatus("Please sign up first, then sign in with the same account to continue.");
-        window.location.replace(accountPath("sign-up", next, role));
+        setStatus("Please sign in with the same account to continue. Your filled form details are still on this page after sign in.");
+        window.location.replace(accountPath("sign-in", next, role));
         return;
       }
-      // The person is signed in at this point, so WhatsApp backup is allowed.
-      setStatus("Account saving did not work. " + error.message + " WhatsApp is opening so our office still receives your details.");
-      openWhatsApp(kind);
-    } finally { submit.disabled = false; }
+      // WhatsApp must not open on failure. Opening it made a failed
+      // save look submitted while the office dashboard stayed empty.
+      setStatus("Your form could not be saved yet, so it has not been submitted. " + ((error && error.message) || "Please try again.") + " Please check your internet and tap the button again. Your details and chosen files stay on this page.");
+      const statusEl = document.getElementById("form-status");
+      if (statusEl) statusEl.scrollIntoView({ behavior: "smooth", block: "center" });
+    } finally {
+      submitting = false;
+      submit.disabled = false;
+      submit.textContent = originalText;
+    }
   });
 }
 
@@ -663,8 +749,9 @@ if (adminDashboard) {
     staff = s.data || [];
     profiles = {};
     (p.data || []).forEach((row) => { profiles[row.id] = row; });
+    if (p.error) statusEl.textContent = "Records loaded. Account details could not load. " + p.error.message;
     adminDashboard.hidden = false;
-    statusEl.textContent = "Signed in as admin. Records loaded.";
+    if (!p.error) statusEl.textContent = "Signed in as admin. Records loaded.";
     render();
   }
   function pdfEscape(text) {
@@ -720,8 +807,9 @@ if (adminDashboard) {
         const table = kind === "client" ? "client_requirements" : "staff_applications";
         const value = adminDashboard.querySelector('[data-status="' + kind + ":" + index + '"]').value;
         save.disabled = true;
-        const { error } = await supabase.from(table).update({ status: value }).eq("id", row.id);
+        const { data: updatedRows, error } = await supabase.from(table).update({ status: value }).eq("id", row.id).select("id");
         if (error) throw error;
+        if (!updatedRows || !updatedRows.length) throw new Error("Status could not be saved for this record.");
         row.status = value;
         statusEl.textContent = "Status saved as " + label(value) + ".";
         render();
