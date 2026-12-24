@@ -5,10 +5,23 @@ let clientPromise = null;
 function getClient() {
   if (!configured) return Promise.resolve(null);
   if (!clientPromise) {
-    clientPromise = import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm")
-      .then(({ createClient }) => createClient(config.url, config.anonKey));
+    // The library is self hosted in supabase-lib.js so sign in never
+    // depends on a third party CDN being reachable from the visitor
+    // network. The CDN stays only as a fallback if the local file
+    // failed to load, and a failed load is never cached, so tapping
+    // the button again really retries instead of failing forever.
+    clientPromise = Promise.resolve().then(() => {
+      if (window.supabase && window.supabase.createClient) {
+        return window.supabase.createClient(config.url, config.anonKey);
+      }
+      return import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm")
+        .then(({ createClient }) => createClient(config.url, config.anonKey));
+    }).catch((error) => { clientPromise = null; throw error; });
   }
   return clientPromise;
+}
+function isNetworkError(error) {
+  return /failed to fetch|networkerror|load failed|network request failed/i.test((error && error.message) || "");
 }
 function val(id) { const el = document.getElementById(id); return el ? el.value.trim() : ""; }
 function setStatus(text) {
@@ -114,10 +127,11 @@ function accountPath(page, next, role, created) {
   return "../" + page + "/" + (query ? "?" + query : "");
 }
 async function sendOtp(supabase, email, role, signup) {
-  const { error } = await supabase.auth.signInWithOtp({
+  const request = () => supabase.auth.signInWithOtp({
     email,
     options: {
       shouldCreateUser: signup,
+      emailRedirectTo: window.location.origin + "/sign-in/",
       data: {
         role,
         first_name: val("first_name") || undefined,
@@ -129,7 +143,22 @@ async function sendOtp(supabase, email, role, signup) {
       }
     }
   });
-  if (error) throw error;
+  let result;
+  try {
+    result = await request();
+  } catch (error) {
+    if (!isNetworkError(error)) throw error;
+    // One quiet retry covers a brief network drop.
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    result = await request();
+  }
+  if (result.error) {
+    if (isNetworkError(result.error)) {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      result = await request();
+    }
+    if (result.error) throw result.error;
+  }
 }
 async function verifyOtp(supabase, email, token, signup) {
   const cleanToken = String(token || "").replace(/\D/g, "");
@@ -395,6 +424,8 @@ if (accountForm) {
         if (code) { code.value = ""; code.required = false; }
         submit.textContent = "Send a New Code to My Email";
         setStatus("That code has expired or was already used. Tap the button to get a new code, then write the newest code from your email.");
+      } else if (isNetworkError(error)) {
+        setStatus("Your browser could not reach our sign in service. Please check your internet connection, turn off any VPN or ad blocker for this site, refresh the page and tap the button again. Trying in Google Chrome also helps.");
       } else if (!signup && /not found|signups not allowed/i.test(message)) {
         setStatus("This email does not have an account yet. Please sign up first, then sign in with the same account.");
       } else {
