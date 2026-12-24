@@ -78,7 +78,9 @@ nav{gap:11px}
 nav a{font-size:13px;padding:8px 2px;border-bottom:2px solid transparent;transition:color .15s ease,border-color .15s ease}
 nav a:hover{color:#6d4bd8;border-bottom-color:#13b7e8}
 .auth-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto;margin-left:4px}
-.auth-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;text-decoration:none;font:inherit;font-weight:900;font-size:13px;line-height:1;padding:11px 15px;cursor:pointer;border-radius:999px;white-space:nowrap;transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease}
+.auth-actions>*{margin:0;vertical-align:middle}
+.auth-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;box-sizing:border-box;height:40px;margin:0;appearance:none;-webkit-appearance:none;text-decoration:none;font:inherit;font-weight:900;font-size:13px;line-height:1;padding:0 15px;cursor:pointer;border-radius:999px;white-space:nowrap;transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease}
+button.auth-btn{font-family:inherit}
 .auth-btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
 .auth-signin{background:#fff;color:#082f4d;border:1.5px solid #bfe3f2;box-shadow:0 6px 16px rgba(8,47,77,.07)}
 .auth-signin:hover{color:#6d4bd8;border-color:#7b5ce0;transform:translateY(-1px)}
@@ -89,7 +91,7 @@ nav a:hover{color:#6d4bd8;border-bottom-color:#13b7e8}
 .logo-lockup{order:1}
 .menu-btn{order:2;margin-left:auto;transform:none}
 .auth-actions{order:3;width:100%;margin-left:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.auth-btn{padding:13px 16px;font-size:14.5px}
+.auth-btn{height:46px;padding:0 16px;font-size:14.5px}
 nav{order:4}
 nav a{border-bottom:0}
 }
@@ -97,7 +99,7 @@ nav a{border-bottom:0}
 .bar{padding-top:10px;padding-bottom:12px;gap:10px}
 .bar img{height:50px;width:50px}
 .menu-btn{padding:10px 15px;transform:none}
-.auth-btn{padding:12px 10px}
+.auth-btn{height:44px;padding:0 10px}
 }
 """
 def page(path,title,desc,body,schema=None,crumb=None,og_image=None,breadcrumbs=None):
