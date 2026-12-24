@@ -58,6 +58,8 @@ main>section:first-child{padding-top:64px}main h1{font-size:clamp(36px,5vw,56px)
 .cta{position:relative;overflow:hidden;background:radial-gradient(circle at 90% 10%,rgba(245,158,11,.42),transparent 30%),linear-gradient(135deg,#082f4d,#0e7490);color:#fff;border-radius:36px;padding:48px;box-shadow:0 30px 70px rgba(8,47,77,.22)}.cta h2{color:#fff}.cta p{color:#e0f2fe;font-size:17px;max-width:720px}
 .profile{border:2px dashed #7dd3fc;background:linear-gradient(180deg,#f0f9ff,#fff)}.badge{display:inline-block;background:#ede9fe;color:#5b21b6;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:900;letter-spacing:.06em;text-transform:uppercase}
 form{background:#fff;border:1px solid #e2edf4;border-radius:28px;padding:32px;box-shadow:0 24px 55px rgba(8,47,77,.10);max-width:860px;margin:30px 0}label{display:block;font-weight:850;color:#12334d;margin:20px 0 7px}label:first-child{margin-top:0}input,select,textarea{width:100%;padding:14px 15px;border:1px solid #cbd5e1;border-radius:14px;font:inherit;background:#f8fafc;color:#12334d}input:focus,select:focus,textarea:focus{outline:3px solid rgba(19,183,232,.24);border-color:#13b7e8;background:#fff}button{background:linear-gradient(135deg,#22c55e,#15803d);color:#fff;border:0;padding:15px 26px;border-radius:999px;font-weight:900;cursor:pointer;margin-top:24px;box-shadow:0 14px 28px rgba(21,128,61,.25)}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px}.form-grid .full{grid-column:1/-1}fieldset{border:1px solid #dbeafe;border-radius:20px;padding:8px 22px 24px;margin:28px 0;background:#f8fcff}legend{font-weight:950;color:#082f4d;padding:0 10px}.field-help{font-size:14px;color:#64748b;margin:6px 0 0}.required-mark{color:#b91c1c}.doc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.doc-box{background:#fff;border:1px dashed #7dd3fc;border-radius:18px;padding:16px}.doc-box label{margin-top:0}.doc-box input{padding:10px;background:#fff}.file-name{font-size:14px;color:#075985;font-weight:750;overflow-wrap:anywhere}.consent{display:flex;gap:12px;align-items:flex-start;background:#fffbeb;border:1px solid #fde68a;border-radius:18px;padding:18px;margin:24px 0}.consent input{width:auto;margin-top:6px}.consent label{margin:0}.form-note{background:#f0f9ff;border:1px solid #bae6fd;border-radius:18px;padding:18px;color:#334e63}.form-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:26px}button[type=submit]{border:0;cursor:pointer;font:inherit}@media(max-width:680px){form{padding:22px}.form-grid,.doc-grid{grid-template-columns:1fr}fieldset{padding:8px 16px 20px}}
+
 footer{background:radial-gradient(circle at 92% 0,rgba(123,92,224,.34),transparent 30%),linear-gradient(135deg,#041e33,#082f4d 58%,#0b3b5c);color:#cbd5e1;padding:68px 0 0;margin-top:0}footer a{color:#e0f2fe;text-decoration:none}footer a:hover{color:#fbbf24}.footer-grid{display:grid;grid-template-columns:1.45fr 1fr 1fr 1fr;gap:38px;padding-bottom:46px}.footer-brand{display:flex;align-items:center;gap:13px;margin-bottom:18px}.footer-brand img{width:64px;height:64px;object-fit:contain}.footer-brand strong{display:block;color:#fff;font-size:23px;line-height:1.1}.footer-brand span{display:block;text-align:center;color:#c4b5fd;font-size:11px;letter-spacing:.34em;text-transform:uppercase;margin-top:4px}.footer-col h3{color:#fff;font-size:16px;margin:4px 0 17px}.footer-col div{margin:9px 0}.footer-contact a{display:block;margin:10px 0;font-weight:800}.footer-bottom{border-top:1px solid rgba(255,255,255,.14);padding:20px 190px 28px 0;display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;font-size:13px;color:#94a3b8}
 .float{position:fixed;right:18px;bottom:18px;z-index:30;background:linear-gradient(135deg,#22c55e,#15803d);color:#fff;padding:14px 20px;border-radius:999px;text-decoration:none;font-weight:950;box-shadow:0 18px 38px rgba(21,128,61,.34)}
 
@@ -155,24 +157,115 @@ for path,(t,d,b) in simple.items(): urls.append(page(path,t,d,b,crumb=t.split(",
 # profiles
 sample="""<section><div class="wrap"><h1>Staff profiles</h1><p>Profiles here are protected. You will see job type, city, age, qualifications and experience, but never a phone number or home address. Message our office on WhatsApp and we will arrange the introduction after checking both sides.</p><p>Real checked profiles are being added by our office. The card below shows the exact layout each real profile will use.</p><div class="grid"><div class="card profile"><span class="badge">Sample layout</span><h3>Staff name shown here</h3><p>Job type shown here. City shown here. Age shown here.</p><p>Qualifications and job expertise shown here in plain words.</p><p>Identity, police character certificate and references checked by office before introduction.</p>"""+wa_btn("Ask About This Profile")+"""</div></div><h2>Browse by service</h2><div class="grid">"""+"".join(f'<div class="card"><h3>{n}</h3><p>{d}</p><a href="../categories/{s}/">See service</a></div>' for s,n,d in CATS)+"""</div></div></section>"""
 urls.append(page("worker-profiles/index.html","Protected Staff Profiles, Easy Hiring Pakistan","Protected staff profiles at Easy Hiring Pakistan with no public phone numbers or home addresses.",sample,crumb="Staff Profiles"))
-def form_page(path,title,desc,heading,intro,fields,subject):
+def phase_two_form(path,title,desc,heading,intro,kind):
     opts="".join(f"<option>{n}</option>" for s,n,d in CATS)
     cities="".join(f"<option>{c}</option>" for c in CITIES)
-    body=f"""<section><div class="wrap"><h1>{heading}</h1><p>{intro}</p>
-<!-- Form endpoint placeholder. Replace the form action with the Formspree endpoint when the office account is ready. Until then the form opens an email to the office. -->
-<form action="mailto:{EMAIL}" method="post" enctype="text/plain" data-formspree-endpoint="REPLACE_WITH_FORMSPREE_ENDPOINT">
+    account=f"""
+<fieldset><legend>Account details for phase two</legend>
+<p class="form-note">Account signup is being prepared. For now this form sends your details to our office on WhatsApp. No password is collected and no verification code is sent from this page yet.</p>
+<div class="form-grid">
+<div><label for="email">Email address <span class="required-mark">*</span></label><input id="email" name="email" type="email" autocomplete="email" required><p class="field-help">Your verification code will come to this email when account signup opens.</p></div>
+<div><label for="verification_code">Email verification code</label><input id="verification_code" name="verification_code" inputmode="numeric" autocomplete="one-time-code" placeholder="Code step opens with account signup" disabled></div>
+<div><label for="city">City <span class="required-mark">*</span></label><select id="city" name="city" required>{cities}<option>Other city</option></select></div>
+<div><label for="area">Area <span class="required-mark">*</span></label><input id="area" name="area" autocomplete="address-level3" placeholder="For example G 11, DHA, Model Town" required></div>
+</div></fieldset>"""
+    if kind=="client":
+        fields=f"""
+<fieldset><legend>Your details</legend><div class="form-grid">
+<div><label for="first_name">First name <span class="required-mark">*</span></label><input id="first_name" name="first_name" autocomplete="given-name" required></div>
+<div><label for="second_name">Second name <span class="required-mark">*</span></label><input id="second_name" name="second_name" autocomplete="family-name" required></div>
+<div class="full"><label for="phone">Mobile or WhatsApp number <span class="required-mark">*</span></label><input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="03xx-xxxxxxx" pattern="03[0-9]{{2}}-[0-9]{{7}}" required><p class="field-help">Start with 03. The dash is added automatically.</p></div>
+</div></fieldset>
+{account}
+<fieldset><legend>Staff requirement</legend><div class="form-grid">
+<div><label for="service">Staff category <span class="required-mark">*</span></label><select id="service" name="service" required>{opts}</select></div>
+<div><label for="duty_type">Duty type <span class="required-mark">*</span></label><select id="duty_type" name="duty_type" required><option>Day duty</option><option>Night duty</option><option>Full day duty</option><option>Live in duty</option><option>Part time duty</option></select></div>
+<div><label for="timings">Timings <span class="required-mark">*</span></label><input id="timings" name="timings" placeholder="For example 9 AM to 6 PM" required></div>
+<div><label for="salary">Offered salary <span class="required-mark">*</span></label><input id="salary" name="salary" inputmode="numeric" placeholder="For example 50000 per month" required></div>
+<div><label for="start_date">Start date</label><input id="start_date" name="start_date" type="date"></div>
+<div><label for="people">Number of staff needed</label><input id="people" name="people" type="number" min="1" max="20" value="1"></div>
+<div class="full"><label for="message">Requirement details <span class="required-mark">*</span></label><textarea id="message" name="message" rows="5" placeholder="Write duties, patient or home needs, and any special requirement in simple words" required></textarea></div>
+</div></fieldset>"""
+        submit="Send Requirement on WhatsApp"
+        intro_note="This simple form prepares a clear WhatsApp message for our office with your staff category, city, area, timings, salary and duties. You can review the message before sending."
+    else:
+        fields=f"""
+<fieldset><legend>Personal details</legend><div class="form-grid">
+<div><label for="first_name">First name <span class="required-mark">*</span></label><input id="first_name" name="first_name" autocomplete="given-name" required></div>
+<div><label for="second_name">Second name <span class="required-mark">*</span></label><input id="second_name" name="second_name" autocomplete="family-name" required></div>
+<div class="full"><label for="guardian_name">Father or spouse name <span class="required-mark">*</span></label><input id="guardian_name" name="guardian_name" required></div>
+<div><label for="date_of_birth">Date of birth <span class="required-mark">*</span></label><input id="date_of_birth" name="date_of_birth" type="date" required><p class="field-help">Age is calculated automatically. Date of birth is not added to the WhatsApp message.</p></div>
+<div><label for="age">Age</label><input id="age" name="age" type="number" min="18" max="70" readonly placeholder="Age will appear here"></div>
+<div><label for="cnic">CNIC number <span class="required-mark">*</span></label><input id="cnic" name="cnic" inputmode="numeric" autocomplete="off" placeholder="xxxxx-xxxxxxx-x" pattern="[0-9]{{5}}-[0-9]{{7}}-[0-9]" required><p class="field-help">Dashes are added automatically. Full CNIC number is not added to the WhatsApp message.</p></div>
+<div><label for="phone">Mobile or WhatsApp number <span class="required-mark">*</span></label><input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="03xx-xxxxxxx" pattern="03[0-9]{{2}}-[0-9]{{7}}" required><p class="field-help">Start with 03. The dash is added automatically.</p></div>
+</div></fieldset>
+{account}
+<fieldset><legend>Work details</legend><div class="form-grid">
+<div><label for="service">Job category <span class="required-mark">*</span></label><select id="service" name="service" required>{opts}</select></div>
+<div><label for="expected_salary">Expected salary <span class="required-mark">*</span></label><input id="expected_salary" name="expected_salary" inputmode="numeric" placeholder="For example 50000 per month" required></div>
+<div class="full"><label for="qualifications">Qualifications <span class="required-mark">*</span></label><input id="qualifications" name="qualifications" placeholder="Education, training or certificate" required></div>
+<div class="full"><label for="experience">Experience <span class="required-mark">*</span></label><textarea id="experience" name="experience" rows="5" placeholder="Write your work experience, duties handled and years of experience" required></textarea></div>
+</div></fieldset>
+<fieldset><legend>Documents ready for office checking</legend>
+<p class="form-note">Select document files only to confirm they are ready on your phone. Files are not uploaded to this website in this stage. Our office will guide you on safe document sharing for registration and verification.</p>
+<div class="doc-grid">
+<div class="doc-box"><label for="cnic_front">CNIC front side <span class="required-mark">*</span></label><input id="cnic_front" name="cnic_front" type="file" accept="image/*,.pdf" required><p class="file-name" data-file-name="cnic_front">No file selected</p></div>
+<div class="doc-box"><label for="cnic_back">CNIC back side <span class="required-mark">*</span></label><input id="cnic_back" name="cnic_back" type="file" accept="image/*,.pdf" required><p class="file-name" data-file-name="cnic_back">No file selected</p></div>
+<div class="doc-box"><label for="photo">Recent photo <span class="required-mark">*</span></label><input id="photo" name="photo" type="file" accept="image/*" required><p class="file-name" data-file-name="photo">No file selected</p></div>
+<div class="doc-box"><label for="driving_licence">Driving licence, optional</label><input id="driving_licence" name="driving_licence" type="file" accept="image/*,.pdf"><p class="file-name" data-file-name="driving_licence">Optional, mainly for driver applicants</p></div>
+<div class="doc-box"><label for="police_certificate">Police character certificate, optional</label><input id="police_certificate" name="police_certificate" type="file" accept="image/*,.pdf"><p class="file-name" data-file-name="police_certificate">Optional now, office may request it before verified badge</p></div>
+</div></fieldset>
+<div class="consent"><input id="consent" name="consent" type="checkbox" required><label for="consent">I confirm my details are correct and I allow Easy Hiring Pakistan office to contact me about registration, verification and suitable jobs. My contact details and documents should stay protected and should be shared with a client only with my explicit consent. <span class="required-mark">*</span></label></div>"""
+        submit="Send Registration on WhatsApp"
+        intro_note="This detailed form prepares a clear WhatsApp message for our office. Your age is calculated from date of birth, CNIC and mobile dashes are added automatically, and document files stay on your device until our office guides you."
+    script=r"""
+<script>
+(function(){
+var form=document.getElementById("phase-two-form");
+if(!form)return;
+function digits(value){return value.replace(/\D/g,"");}
+function formatMobile(input){var v=digits(input.value).slice(0,11);if(v.length>4){v=v.slice(0,4)+"-"+v.slice(4);}input.value=v;}
+function formatCnic(input){var v=digits(input.value).slice(0,13);var parts=[];if(v.length>0)parts.push(v.slice(0,5));if(v.length>5)parts.push(v.slice(5,12));if(v.length>12)parts.push(v.slice(12,13));input.value=parts.join("-");}
+var phone=document.getElementById("phone");
+if(phone){phone.addEventListener("input",function(){formatMobile(phone);});}
+var cnic=document.getElementById("cnic");
+if(cnic){cnic.addEventListener("input",function(){formatCnic(cnic);});}
+var dob=document.getElementById("date_of_birth");
+var age=document.getElementById("age");
+function updateAge(){if(!dob||!age)return;if(!dob.value){age.value="";return;}var birth=new Date(dob.value+"T00:00:00");var today=new Date();var years=today.getFullYear()-birth.getFullYear();var month=today.getMonth()-birth.getMonth();if(month<0||(month===0&&today.getDate()<birth.getDate()))years--;age.value=years>=0?years:"";}
+if(dob){dob.max=new Date().toISOString().slice(0,10);dob.addEventListener("change",updateAge);dob.addEventListener("input",updateAge);}
+form.querySelectorAll('input[type="file"]').forEach(function(input){input.addEventListener("change",function(){var label=form.querySelector('[data-file-name="'+input.id+'"]');if(label){label.textContent=input.files.length?input.files[0].name+" selected, not uploaded":"No file selected";}});});
+function value(id){var el=document.getElementById(id);return el?el.value.trim():"";}
+function line(label,id){var v=value(id);return v?label+": "+v:"";}
+form.addEventListener("submit",function(event){
+event.preventDefault();updateAge();
+if(age&&age.value&&(Number(age.value)<18||Number(age.value)>70)){alert("Please check date of birth. Age must be between 18 and 70 for this form.");dob.focus();return;}
+if(!form.checkValidity()){form.reportValidity();return;}
+var kind=form.getAttribute("data-form-kind");
+var lines=[];
+if(kind==="client"){
+lines=["Assalamualaikum, I want to hire staff through Easy Hiring Pakistan.",line("Category","service"),line("Name","first_name")+" "+value("second_name"),line("Mobile","phone"),line("Email","email"),line("City","city"),line("Area","area"),line("Duty type","duty_type"),line("Timings","timings"),line("Offered salary","salary"),line("Start date","start_date"),line("Staff needed","people"),line("Requirement","message")];
+}else{
+var docs=[];
+[["cnic_front","CNIC front ready"],["cnic_back","CNIC back ready"],["photo","Photo ready"],["driving_licence","Driving licence ready"],["police_certificate","Police character certificate ready"]].forEach(function(pair){var el=document.getElementById(pair[0]);if(el&&el.files.length)docs.push(pair[1]);});
+lines=["Assalamualaikum, I want to register for work through Easy Hiring Pakistan.",line("Category","service"),line("Name","first_name")+" "+value("second_name"),line("Father or spouse name","guardian_name"),line("Age","age"),line("Mobile","phone"),line("Email","email"),line("City","city"),line("Area","area"),line("Qualifications","qualifications"),line("Experience","experience"),line("Expected salary","expected_salary"),"Documents: "+docs.join(", "),"CNIC and document files are ready for office checking. Please guide me on safe sharing."];
+}
+var message=lines.filter(Boolean).join("\n");
+window.open("https://wa.me/923215252052?text="+encodeURIComponent(message),"_blank","noopener");
+});
+})();
+</script>"""
+    body=f"""<section><div class="wrap"><h1>{heading}</h1><p>{intro}</p><p class="form-note">{intro_note}</p>
+<form id="phase-two-form" data-form-kind="{kind}" novalidate>
 {fields}
-<label>Your city</label><select name="city">{cities}</select>
-<label>Service or job type</label><select name="service">{opts}</select>
-<label>Message</label><textarea name="message" rows="5" placeholder="Write your needs in simple words"></textarea>
-<button type="submit">Send to Office</button>
+<div class="form-actions"><button class="btn" type="submit">{submit}</button><a class="btn alt" href="{WA}">Chat on WhatsApp</a></div>
+<p class="field-help">Fields marked with a star are required. Please review the WhatsApp message before sending.</p>
 </form>
-<p>Prefer WhatsApp. Message our office directly and we will reply in working hours.</p><p>{wa_btn()}</p>
-<p>Never send identity document photos through this website form. Our office will guide you on checking documents safely.</p>
-</div></section>"""
+<p>Office address is Office No 5, Sardar Arcade, G 11 Markaz, Islamabad. You can also call or visit our office for registration guidance.</p>
+</div></section>{script}"""
     return page(path,title,desc,body,crumb=heading)
-urls.append(form_page("apply/index.html","Apply as Worker, Easy Hiring Pakistan","Apply for staff jobs through Easy Hiring Pakistan. Your contact details stay protected.","Apply as worker","Tell our office about your work experience. Your phone number goes only to our office and is never shown on this website.",'<label>Your name</label><input name="name" required><label>Age</label><input name="age" type="number" min="18" max="70"><label>Mobile or WhatsApp number</label><input name="phone" required><label>Qualifications</label><input name="qualifications"><label>Job expertise and experience</label><textarea name="experience" rows="4"></textarea>',"Worker application"))
-urls.append(form_page("hire/index.html","Hire Staff, Easy Hiring Pakistan","Hire checked staff through Easy Hiring Pakistan with protected contact details.","Hire staff","Tell our office what staff you need. We will shortlist checked staff and contact you before any introduction.",'<label>Your name</label><input name="name" required><label>Mobile or WhatsApp number</label><input name="phone" required><label>Timings needed</label><input name="timings" placeholder="For example day duty or night duty"><label>Duties</label><textarea name="duties" rows="4"></textarea>',"Hire staff enquiry"))
+urls.append(phase_two_form("apply/index.html","Apply as Worker, Easy Hiring Pakistan","Apply for staff jobs through Easy Hiring Pakistan with protected contact details, document readiness and office verification.","Apply as worker","Tell our office about yourself and your work experience. Your contact details stay protected and are shared with a client only with your explicit consent.","staff"))
+urls.append(phase_two_form("hire/index.html","Hire Staff, Easy Hiring Pakistan","Hire checked staff through Easy Hiring Pakistan with a simple requirement form and protected contact details.","Hire staff","Tell our office what staff you need. We will guide you about suitable checked staff, duties, salary and the next step.","client"))
 faqs=[("How do I hire staff through Easy Hiring Pakistan","Message our office on WhatsApp or send the hire form with your city, role and timings. We shortlist checked staff and arrange the introduction after duties, salary and commission are agreed."),
 ("Are worker phone numbers shown on the website","No. Profiles are protected and contact details stay with our office until both sides agree to an introduction."),
 ("What checks are done before placement","Our office checks identity documents, police character certificate and references before placement. Private documents are never shown on this website."),
