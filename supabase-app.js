@@ -160,10 +160,10 @@ async function sendOtpDirect(email, role, signup) {
   const url = config.url + "/auth/v1/otp?redirect_to=" +
     encodeURIComponent(window.location.origin + "/sign-in/");
   let lastError = null;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-      const timer = controller ? setTimeout(() => controller.abort(), 20000) : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 12000) : null;
       const response = await fetch(url, {
         method: "POST",
         headers: {
@@ -172,7 +172,8 @@ async function sendOtpDirect(email, role, signup) {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({ email, create_user: signup, data: otpMetadata(role) }),
-        signal: controller ? controller.signal : undefined
+        signal: controller ? controller.signal : undefined,
+        priority: "high"
       });
       if (timer) clearTimeout(timer);
       if (response.ok) return;
@@ -187,12 +188,23 @@ async function sendOtpDirect(email, role, signup) {
       if (error && error.code && !isNetworkError(error)) throw error;
       lastError = error;
     }
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await new Promise((resolve) => setTimeout(resolve, 400));
   }
   throw lastError || new Error("Failed to fetch");
 }
 async function sendOtp(supabase, email, role, signup) {
-  const request = () => supabase.auth.signInWithOtp({
+  // Direct endpoint first. It skips library setup and session checks,
+  // so the email request leaves the browser as fast as possible.
+  // The library is only a fallback after a network or server failure.
+  // A validation error is shown at once, with no second code sent,
+  // because a second code would replace the first one.
+  try {
+    return await sendOtpDirect(email, role, signup);
+  } catch (error) {
+    const retryable = isNetworkError(error) || /Code request failed 5\d\d/.test((error && error.message) || "");
+    if (!retryable || !supabase) throw error;
+  }
+  const { error } = await supabase.auth.signInWithOtp({
     email,
     options: {
       shouldCreateUser: signup,
@@ -200,26 +212,7 @@ async function sendOtp(supabase, email, role, signup) {
       data: otpMetadata(role)
     }
   });
-  let result;
-  try {
-    result = await request();
-  } catch (error) {
-    if (!isNetworkError(error)) throw error;
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    try { result = await request(); }
-    catch (retryError) {
-      if (!isNetworkError(retryError)) throw retryError;
-      return sendOtpDirect(email, role, signup);
-    }
-  }
-  if (result.error) {
-    if (isNetworkError(result.error)) {
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-      result = await request();
-      if (result.error && isNetworkError(result.error)) return sendOtpDirect(email, role, signup);
-    }
-    if (result.error) throw result.error;
-  }
+  if (error) throw error;
 }
 async function verifyOtp(supabase, email, token, signup) {
   const cleanToken = String(token || "").replace(/\D/g, "");
@@ -373,6 +366,21 @@ async function savePhaseForm(supabase, user, kind, editId, existingDocs) {
 }
 
 
+
+// Warm the sign in connection early. This only opens the connection,
+// it sends no code and creates no account.
+let authWarmed = false;
+function warmAuthConnection() {
+  if (authWarmed || !configured) return;
+  authWarmed = true;
+  try {
+    fetch(config.url + "/auth/v1/health", {
+      headers: { "apikey": config.anonKey },
+      priority: "low"
+    }).catch(() => {});
+  } catch (error) {}
+}
+
 // Header account state on every page.
 async function updateHeaderAuth() {
   const box = document.querySelector(".auth-actions");
@@ -436,6 +444,16 @@ if (accountForm) {
       window.location.replace(dest);
     }).catch(() => {});
   }
+  warmAuthConnection();
+  const emailField = document.getElementById("email");
+  if (emailField) emailField.addEventListener("focus", warmAuthConnection, { once: true });
+  const codeField = document.getElementById("verification_code");
+  if (codeField) codeField.addEventListener("input", () => {
+    codeField.value = codeField.value.replace(/\D/g, "").slice(0, 6);
+    if (codeSent && codeField.value.length === 6 && !busy && !completed) {
+      accountForm.requestSubmit();
+    }
+  });
   const phoneInput = document.getElementById("phone");
   if (phoneInput) phoneInput.addEventListener("input", () => {
     const digits = phoneInput.value.replace(/\D/g, "").slice(0, 11);
@@ -458,36 +476,29 @@ if (accountForm) {
     const submit = accountForm.querySelector('button[type="submit"]');
     busy = true;
     submit.disabled = true;
+    submit.setAttribute("aria-busy", "true");
+    accountForm.setAttribute("aria-busy", "true");
     try {
-      let supabase = null;
-      try { supabase = await getClient(); }
-      catch (clientError) {
-        if (codeSent) throw clientError;
-        await sendOtpDirect(email, role, signup);
-        codeSent = true;
-        const code = document.getElementById("verification_code");
-        if (code) { code.disabled = false; code.required = true; code.value = ""; code.focus(); }
-        submit.textContent = signup ? "Verify Code and Create Account" : "Verify Code and Sign In";
-        setStatus("Code sent to " + email + ". Write the newest six digit code and tap verify once.");
-        return;
-      }
       if (!codeSent) {
-        // Already signed in with this email means no new code is needed.
-        const existing = await currentUser(supabase);
-        if (existing && existing.email && existing.email.toLowerCase() === email.toLowerCase() && !signup) {
-          completed = true;
-          setStatus("You are already signed in. Taking you back to your form.");
-          window.location.replace(next ? "../" + next + "/" : "../account/");
-          return;
-        }
+        // Immediate loading state, then the direct request goes out
+        // without waiting for library or session setup first.
+        submit.textContent = "Sending your code";
+        setStatus("Sending your code to " + email + " now. Please keep this page open.");
+        let supabase = null;
+        try { supabase = await Promise.race([
+          getClient(),
+          new Promise((resolve) => setTimeout(() => resolve(null), 150))
+        ]); } catch (clientError) { supabase = null; }
         await sendOtp(supabase, email, role, signup);
         codeSent = true;
         const code = document.getElementById("verification_code");
         if (code) { code.disabled = false; code.required = true; code.value = ""; code.focus(); }
         submit.textContent = signup ? "Verify Code and Create Account" : "Verify Code and Sign In";
-        setStatus("Code sent to " + email + ". Write the newest six digit code and tap verify once.");
+        setStatus("Code sent to " + email + ". Check your inbox, spam and promotions, then write the newest six digit code. It checks itself when all six digits are written.");
       } else {
+        const supabase = await getClient();
         submit.textContent = "Checking your code";
+        setStatus("Checking your code now. Please keep this page open.");
         const user = await verifyOtp(supabase, email, val("verification_code"), signup);
         completed = true;
         // Profile saving must never turn a successful sign in into an error.
@@ -529,6 +540,8 @@ if (accountForm) {
       }
     } finally {
       busy = false;
+      submit.removeAttribute("aria-busy");
+      accountForm.removeAttribute("aria-busy");
       if (!completed) submit.disabled = false;
     }
   });

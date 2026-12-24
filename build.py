@@ -108,6 +108,12 @@ nav a{border-bottom:0}
 
 
 body:has(#account-form) .float,body:has(#phase-two-form) .float{display:none}
+
+button[aria-busy="true"]{opacity:.85;cursor:wait}
+button[aria-busy="true"]::after{content:"";display:inline-block;width:16px;height:16px;margin-left:10px;vertical-align:-3px;border:3px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;animation:ehspin .7s linear infinite}
+@keyframes ehspin{to{transform:rotate(360deg)}}
+#account-status{scroll-margin-top:120px}
+@media(max-width:680px){button[aria-busy="true"]{width:100%}}
 """
 _ASSET_VERSION=None
 def asset_version():
@@ -149,6 +155,8 @@ def page(path,title,desc,body,schema=None,crumb=None,og_image=None,breadcrumbs=N
 <meta property="og:type" content="{"article" if og_image else "website"}">
 <meta property="og:url" content="{url}">
 <meta property="og:image" content="{og_image or BASE+'/images/logo.png'}">
+<link rel="preconnect" href="https://zynkinynudebmebtyfxc.supabase.co" crossorigin>
+<link rel="dns-prefetch" href="https://zynkinynudebmebtyfxc.supabase.co">
 <link rel="stylesheet" href="{rel}styles.css?v={asset_version()}">
 <script type="application/ld+json">{json.dumps(schemas)}</script>
 </head>
