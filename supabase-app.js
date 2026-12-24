@@ -37,6 +37,21 @@ async function writeRow(supabase, table, payload, upsert) {
   }
   throw new Error("Could not save to " + table);
 }
+async function updateRow(supabase, table, id, ownerColumn, ownerId, payload) {
+  const row = { ...payload };
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const { data, error } = await supabase.from(table).update(row).eq("id", id).eq(ownerColumn, ownerId).select("id");
+    if (!error) {
+      if (!data || !data.length) throw new Error("This form could not be found in your account.");
+      return;
+    }
+    const match = /'([a-z_]+)' column|column "?([a-z_]+)"?/i.exec(error.message || "");
+    const column = match && (match[1] || match[2]);
+    if (column && column in row) { delete row[column]; continue; }
+    throw error;
+  }
+  throw new Error("Could not update " + table);
+}
 async function saveProfile(supabase, user, role, forceRole) {
   const meta = user.user_metadata || {};
   let existing = {};
@@ -85,7 +100,7 @@ async function saveProfile(supabase, user, role, forceRole) {
 }
 function safeNext() {
   const next = new URLSearchParams(window.location.search).get("next");
-  return next === "hire" || next === "apply" || next === "admin" ? next : "";
+  return next === "hire" || next === "apply" || next === "admin" || next === "account" ? next : "";
 }
 function formPath(kindOrRole) {
   return kindOrRole === "staff" || kindOrRole === "apply" ? "../apply/" : "../hire/";
@@ -188,10 +203,10 @@ async function uploadDocuments(supabase, user) {
   }
   return paths;
 }
-async function savePhaseForm(supabase, user, kind) {
+async function savePhaseForm(supabase, user, kind, editId, existingDocs) {
   await saveProfile(supabase, user, kind === "client" ? "client" : "staff", false);
   if (kind === "client") {
-    await writeRow(supabase, "client_requirements", {
+    const payload = {
       client_id: user.id,
       title: val("service") + " required in " + val("city"),
       role_needed: val("service"),
@@ -210,10 +225,13 @@ async function savePhaseForm(supabase, user, kind) {
       start_date: val("start_date") || undefined,
       phone: val("phone"),
       email: val("email")
-    }, false);
+    };
+    if (editId) { payload.status = "new"; await updateRow(supabase, "client_requirements", editId, "client_id", user.id, payload); }
+    else await writeRow(supabase, "client_requirements", payload, false);
   } else {
-    const docs = await uploadDocuments(supabase, user);
-    await writeRow(supabase, "staff_applications", {
+    const uploaded = await uploadDocuments(supabase, user);
+    const docs = { ...(existingDocs || {}), ...uploaded };
+    const payload = {
       applicant_id: user.id,
       full_name: val("first_name") + " " + val("second_name"),
       guardian_name: val("guardian_name"),
@@ -233,7 +251,9 @@ async function savePhaseForm(supabase, user, kind) {
       expected_salary: numberOrNull(val("expected_salary")),
       document_path: Object.values(docs).join(",") || undefined,
       documents: docs
-    }, false);
+    };
+    if (editId) { payload.status = "new"; await updateRow(supabase, "staff_applications", editId, "applicant_id", user.id, payload); }
+    else await writeRow(supabase, "staff_applications", payload, false);
   }
 }
 
@@ -254,7 +274,7 @@ async function updateHeaderAuth() {
         role = data && data.role;
       } catch (error) {}
     }
-    const form = role === "admin" ? "admin/" : role === "staff" ? "apply/" : "hire/";
+    const form = role === "admin" ? "admin/" : "account/";
     box.innerHTML =
       '<a class="auth-btn auth-signin" href="' + home + form + '" title="' + (user.email || "Your account") + '">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-6 8-6s6.5 2 8 6"/></svg>Account</a>' +
@@ -292,7 +312,14 @@ if (accountForm) {
       if (!user) return;
       const roleInput = accountForm.querySelector('input[name="account_type"]:checked');
       const role = (user.user_metadata && user.user_metadata.role) || (roleInput ? roleInput.value : "client");
-      window.location.replace(next ? "../" + next + "/" : formPath(role));
+      let dest = next ? "../" + next + "/" : "../account/";
+      if (!next) {
+        try {
+          const { data: prof } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
+          if (prof && prof.role === "admin") dest = "../admin/";
+        } catch (e) {}
+      }
+      window.location.replace(dest);
     }).catch(() => {});
   }
   const phoneInput = document.getElementById("phone");
@@ -325,7 +352,7 @@ if (accountForm) {
         if (existing && existing.email && existing.email.toLowerCase() === email.toLowerCase() && !signup) {
           completed = true;
           setStatus("You are already signed in. Taking you back to your form.");
-          window.location.replace(next ? "../" + next + "/" : formPath(role));
+          window.location.replace(next ? "../" + next + "/" : "../account/");
           return;
         }
         await sendOtp(supabase, email, role, signup);
@@ -348,7 +375,7 @@ if (accountForm) {
         } else {
           sessionStorage.removeItem("easyHiringAccountEmail");
           setStatus("Signed in. Taking you back to your form.");
-          let dest = next ? "../" + next + "/" : formPath(role);
+          let dest = next ? "../" + next + "/" : "../account/";
           if (!next) {
             try {
               const { data: prof } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
@@ -421,6 +448,61 @@ if (phaseForm) {
     fill("phone", profile.phone);
     fill("city", profile.city || meta.city);
     fill("area", profile.area || meta.area);
+    const editId = new URLSearchParams(window.location.search).get("edit");
+    if (editId) {
+      const table = kind === "client" ? "client_requirements" : "staff_applications";
+      const owner = kind === "client" ? "client_id" : "applicant_id";
+      const { data: row } = await supabase.from(table).select("*").eq("id", editId).eq(owner, user.id).maybeSingle();
+      if (row) {
+        phaseForm.dataset.editId = editId;
+        const set = (id, value) => { const el = document.getElementById(id); if (el && value != null && value !== "") el.value = value; };
+        const packed = (text, labelText) => {
+          const line = String(text || "").split("\n").find((l) => l.startsWith(labelText + ":"));
+          return line ? line.slice(labelText.length + 1).trim() : "";
+        };
+        if (kind === "client") {
+          set("service", row.role_needed); set("duty_type", row.duty_type || row.employment_type);
+          set("timings", row.timings || packed(row.description, "Timings"));
+          set("salary", row.offered_salary || row.salary_min || packed(row.description, "Offered salary"));
+          set("start_date", row.start_date || packed(row.description, "Start date"));
+          set("people", row.staff_count); set("city", row.city); set("area", row.area || packed(row.description, "Area"));
+          set("phone", row.phone || packed(row.description, "Mobile"));
+          set("message", String(row.description || "").split("\nArea:")[0]);
+        } else {
+          const names = String(row.full_name || "").split(" ");
+          set("first_name", names[0]); set("second_name", names.slice(1).join(" "));
+          set("guardian_name", row.guardian_name || packed(row.experience, "Father or spouse name"));
+          set("date_of_birth", row.date_of_birth); set("age", row.age || packed(row.experience, "Age"));
+          set("cnic", row.cnic); set("phone", row.phone || packed(row.experience, "Mobile"));
+          set("city", row.city); set("area", row.area || packed(row.experience, "Area"));
+          set("service", row.role_applied); set("expected_salary", row.expected_salary);
+          set("qualifications", row.qualifications || packed(row.experience, "Qualifications"));
+          set("experience", String(row.experience || "").split("\nQualifications:")[0]);
+          let docs = row.documents;
+          if (typeof docs === "string") { try { docs = JSON.parse(docs); } catch (e) { docs = null; } }
+          if (!docs && row.document_path) {
+            docs = {};
+            String(row.document_path).split(",").forEach((path) => {
+              const key = ["cnic_front", "cnic_back", "photo", "driving_licence", "police_certificate"].find((k) => path.includes(k));
+              if (key) docs[key] = path.trim();
+            });
+          }
+          phaseForm.dataset.existingDocs = JSON.stringify(docs || {});
+          ["cnic_front", "cnic_back", "photo"].forEach((id) => {
+            const input = document.getElementById(id);
+            if (input && docs && docs[id]) {
+              input.required = false;
+              const note = phaseForm.querySelector('[data-file-name="' + id + '"]');
+              if (note) note.textContent = "Already uploaded. Choose a new file only if you want to replace it.";
+            }
+          });
+        }
+        const heading = document.querySelector("main h1");
+        if (heading) heading.textContent = kind === "client" ? "Edit your staff requirement" : "Edit your job application";
+        const submitBtn = phaseForm.querySelector('button[type="submit"]');
+        if (submitBtn) submitBtn.textContent = "Save Changes and Resubmit";
+      }
+    }
     if (gate) gate.hidden = true;
     phaseForm.hidden = false;
   }).catch(() => {
@@ -444,9 +526,12 @@ if (phaseForm) {
     try {
       auth = await requireSignedIn();
       if (!auth) return;
-      await savePhaseForm(auth.supabase, auth.user, kind);
-      setStatus("Saved in your account. WhatsApp is opening so our office also receives your message.");
+      let existingDocs = {};
+      try { existingDocs = JSON.parse(phaseForm.dataset.existingDocs || "{}"); } catch (e) {}
+      await savePhaseForm(auth.supabase, auth.user, kind, phaseForm.dataset.editId || "", existingDocs);
+      setStatus("Saved in your account. WhatsApp is opening so our office also receives your message. Taking you to your dashboard.");
       openWhatsApp(kind);
+      setTimeout(() => { window.location.href = "../account/?submitted=1"; }, 900);
     } catch (error) {
       if (!auth) {
         setStatus("Please sign up first, then sign in with the same account to continue.");
@@ -648,6 +733,50 @@ if (adminDashboard) {
       await load();
     } catch (error) {
       statusEl.textContent = "Admin check did not work. " + ((error && error.message) || "Please sign in again.");
+    }
+  })();
+}
+
+// User account dashboard. Shows only the signed in person's own
+// submitted forms and status, with edit and resubmit links.
+const accountDashboard = document.getElementById("account-dashboard");
+if (accountDashboard) {
+  const statusEl = document.getElementById("account-dashboard-status");
+  const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const label = (k) => k.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  function card(row, kind) {
+    const skip = new Set(["id", "client_id", "applicant_id", "requirement_id", "documents", "document_path", "status", "created_at", "updated_at", "cnic", "date_of_birth"]);
+    const fields = Object.entries(row).filter(([k, v]) => !skip.has(k) && v != null && v !== "")
+      .map(([k, v]) => '<div class="admin-field"><strong>' + esc(label(k)) + "</strong><span>" + esc(typeof v === "object" ? JSON.stringify(v) : v) + "</span></div>").join("");
+    const title = row.title || row.role_needed || row.role_applied || (kind === "client" ? "Staff requirement" : "Job application");
+    const when = row.created_at ? new Date(row.created_at).toLocaleString() : "";
+    const edit = kind === "client" ? "../hire/?edit=" + encodeURIComponent(row.id) : "../apply/?edit=" + encodeURIComponent(row.id);
+    return '<article class="admin-card"><div class="admin-card-head"><div><h3>' + esc(title) + '</h3><p class="admin-meta">Submitted ' + esc(when) + '</p></div><span class="admin-badge">' + esc(label(row.status || "new")) + '</span></div><div class="admin-fields">' + fields + '</div><div class="admin-actions"><a class="admin-doc" href="' + edit + '">Edit and resubmit</a></div></article>';
+  }
+  (async () => {
+    try {
+      if (!configured) { statusEl.textContent = "Account setup is being finished. Please try again shortly."; return; }
+      const supabase = await getClient();
+      const user = await currentUser(supabase);
+      if (!user) { window.location.replace("../sign-in/?next=account"); return; }
+      const { data: profile } = await supabase.from("profiles").select("role,full_name").eq("id", user.id).maybeSingle();
+      if (profile && profile.role === "admin") { window.location.replace("../admin/"); return; }
+      const [c, s] = await Promise.all([
+        supabase.from("client_requirements").select("*").eq("client_id", user.id).order("created_at", { ascending: false }),
+        supabase.from("staff_applications").select("*").eq("applicant_id", user.id).order("created_at", { ascending: false })
+      ]);
+      if (c.error) throw c.error;
+      if (s.error) throw s.error;
+      const clients = c.data || [], staff = s.data || [];
+      document.getElementById("account-client-count").textContent = clients.length;
+      document.getElementById("account-staff-count").textContent = staff.length;
+      document.getElementById("account-clients").innerHTML = clients.length ? clients.map((r) => card(r, "client")).join("") : '<div class="admin-empty">No staff requirement submitted yet.</div>';
+      document.getElementById("account-staff").innerHTML = staff.length ? staff.map((r) => card(r, "staff")).join("") : '<div class="admin-empty">No job application submitted yet.</div>';
+      accountDashboard.hidden = false;
+      const submitted = new URLSearchParams(window.location.search).get("submitted") === "1";
+      statusEl.textContent = submitted ? "Your form was submitted. Its status is shown below and our office will review it." : "Signed in as " + (user.email || "your account") + ". Your submitted forms and status are below.";
+    } catch (error) {
+      statusEl.textContent = "Your dashboard could not load. " + ((error && error.message) || "Please sign in again.");
     }
   })();
 }

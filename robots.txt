@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
 Disallow: /admin/
+Disallow: /account/
 Sitemap: https://www.easyhiringpakistan.com/sitemap.xml

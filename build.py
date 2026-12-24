@@ -365,6 +365,18 @@ def admin_page():
 </div></div></section>"""
     return page("admin/index.html","Admin Dashboard, Easy Hiring Pakistan","Private admin dashboard for Easy Hiring Pakistan office use.",body,crumb="Admin",noindex=True)
 admin_page()
+
+def account_dashboard_page():
+    body="""<section><div class="wrap admin-wrap"><p class="eyebrow">Your account</p><h1>Your dashboard</h1><p>See your submitted form and its current status here. You can edit and resubmit when something changes.</p>
+<div class="auth-status" id="account-dashboard-status" aria-live="polite">Checking your account.</div>
+<div id="account-dashboard" hidden>
+<div class="admin-stats"><div class="admin-stat"><strong id="account-client-count">0</strong><span>Staff requirements</span></div><div class="admin-stat"><strong id="account-staff-count">0</strong><span>Job applications</span></div></div>
+<p class="hero-actions"><a class="btn alt" href="../hire/">New staff requirement</a><a class="btn alt" href="../apply/">New job application</a></p>
+<div class="admin-section"><h2>Your staff requirements</h2><div class="admin-list" id="account-clients"></div></div>
+<div class="admin-section"><h2>Your job applications</h2><div class="admin-list" id="account-staff"></div></div>
+</div></div></section>"""
+    return page("account/index.html","Your Dashboard, Easy Hiring Pakistan","Private account dashboard for Easy Hiring Pakistan clients and staff.",body,crumb="Your Dashboard",noindex=True)
+account_dashboard_page()
 faqs=[("How do I hire staff through Easy Hiring Pakistan","Message our office on WhatsApp or send the hire form with your city, role and timings. We shortlist checked staff and arrange the introduction after duties, salary and commission are agreed."),
 ("Are worker phone numbers shown on the website","No. Profiles are protected and contact details stay with our office until both sides agree to an introduction."),
 ("What checks are done before placement","Our office checks identity documents, police character certificate and references before placement. Private documents are never shown on this website."),
@@ -542,6 +554,6 @@ for a in ARTICLES:
 open(os.path.join(ROOT,"styles.css"),"w").write(CSS)
 sitemap='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+"".join(f"<url><loc>{u}</loc></url>\n" for u in urls)+"</urlset>\n"
 open(os.path.join(ROOT,"sitemap.xml"),"w").write(sitemap)
-open(os.path.join(ROOT,"robots.txt"),"w").write(f"User-agent: *\nAllow: /\nDisallow: /admin/\nSitemap: {BASE}/sitemap.xml\n")
+open(os.path.join(ROOT,"robots.txt"),"w").write(f"User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /account/\nSitemap: {BASE}/sitemap.xml\n")
 print(len(urls),"pages")
 for u in urls: print(u)
