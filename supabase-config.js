@@ -3,5 +3,5 @@
 // Never put a service role key, database password or SMTP password here.
 window.EASY_HIRING_SUPABASE = {
   url: "https://zynkinynudebmebtyfxc.supabase.co",
-  anonKey: "REPLACE_WITH_SUPABASE_PUBLISHABLE_ANON_KEY"
+  anonKey: "sb_publishable_rplhQ6axFRKQuOM1iLU-eQ_HNxUb-78"
 };
