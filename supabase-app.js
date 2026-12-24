@@ -85,7 +85,7 @@ async function saveProfile(supabase, user, role, forceRole) {
 }
 function safeNext() {
   const next = new URLSearchParams(window.location.search).get("next");
-  return next === "hire" || next === "apply" ? next : "";
+  return next === "hire" || next === "apply" || next === "admin" ? next : "";
 }
 function formPath(kindOrRole) {
   return kindOrRole === "staff" || kindOrRole === "apply" ? "../apply/" : "../hire/";
@@ -254,7 +254,7 @@ async function updateHeaderAuth() {
         role = data && data.role;
       } catch (error) {}
     }
-    const form = role === "staff" ? "apply/" : "hire/";
+    const form = role === "admin" ? "admin/" : role === "staff" ? "apply/" : "hire/";
     box.innerHTML =
       '<a class="auth-btn auth-signin" href="' + home + form + '" title="' + (user.email || "Your account") + '">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-6 8-6s6.5 2 8 6"/></svg>Account</a>' +
@@ -348,7 +348,14 @@ if (accountForm) {
         } else {
           sessionStorage.removeItem("easyHiringAccountEmail");
           setStatus("Signed in. Taking you back to your form.");
-          window.location.replace(next ? "../" + next + "/" : formPath(role));
+          let dest = next ? "../" + next + "/" : formPath(role);
+          if (!next) {
+            try {
+              const { data: prof } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
+              if (prof && prof.role === "admin") dest = "../admin/";
+            } catch (e) {}
+          }
+          window.location.replace(dest);
         }
       }
     } catch (error) {
@@ -451,4 +458,196 @@ if (phaseForm) {
       openWhatsApp(kind);
     } finally { submit.disabled = false; }
   });
+}
+
+// Admin dashboard, role admin only. RLS in Supabase is the real gate,
+// this check only decides what the page shows.
+const adminDashboard = document.getElementById("admin-dashboard");
+if (adminDashboard) {
+  const statusEl = document.getElementById("admin-status");
+  const searchEl = document.getElementById("admin-search");
+  let supabase = null;
+  let clients = [];
+  let staff = [];
+  let profiles = {};
+  const STATUSES = ["new", "pending", "reviewing", "contacted", "shortlisted", "approved", "rejected", "placed", "closed"];
+  const DOC_LABELS = { cnic_front: "CNIC front", cnic_back: "CNIC back", photo: "Photo", driving_licence: "Driving licence", police_certificate: "Police character certificate" };
+  const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const label = (k) => k.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  const show = (v) => {
+    if (v == null || v === "") return "";
+    if (typeof v === "object") return JSON.stringify(v);
+    return String(v);
+  };
+  function docPaths(row) {
+    const out = [];
+    const add = (name, path) => { if (path && !out.some((d) => d.path === path)) out.push({ name, path: String(path).trim() }); };
+    let docs = row.documents;
+    if (typeof docs === "string") { try { docs = JSON.parse(docs); } catch (e) { docs = null; } }
+    if (docs && typeof docs === "object") Object.entries(docs).forEach(([k, v]) => add(DOC_LABELS[k] || label(k), v));
+    if (row.document_path) String(row.document_path).split(",").forEach((p) => {
+      const clean = p.trim();
+      const key = Object.keys(DOC_LABELS).find((k) => clean.includes(k));
+      add(key ? DOC_LABELS[key] : "Document", clean);
+    });
+    return out.filter((d) => d.path);
+  }
+  function profileFor(row, kind) {
+    return profiles[row.client_id] || profiles[row.applicant_id] || {};
+  }
+  function titleFor(row, kind) {
+    const p = profileFor(row, kind);
+    return row.full_name || p.full_name || row.title || row.role_needed || row.role_applied || (kind === "client" ? "Client requirement" : "Staff application");
+  }
+  function fieldsFor(row, kind) {
+    const skip = new Set(["id", "client_id", "applicant_id", "requirement_id", "documents", "document_path", "status", "created_at", "updated_at"]);
+    const fields = Object.entries(row).filter(([k, v]) => !skip.has(k) && show(v)).map(([k, v]) => [label(k), show(v)]);
+    const p = profileFor(row, kind);
+    [["Account name", p.full_name], ["Account email", p.email], ["Account phone", p.phone], ["Account city", p.city], ["Account area", p.area]]
+      .forEach(([k, v]) => { if (v && !fields.some((f) => f[1] === String(v))) fields.push([k, String(v)]); });
+    return fields;
+  }
+  function matches(row, kind, q) {
+    if (!q) return true;
+    return JSON.stringify(row).toLowerCase().includes(q) || JSON.stringify(profileFor(row, kind)).toLowerCase().includes(q);
+  }
+  function card(row, kind, index) {
+    const status = row.status || "new";
+    const options = [...new Set([status, ...STATUSES])].map((s) => '<option value="' + esc(s) + '"' + (s === status ? " selected" : "") + ">" + esc(label(s)) + "</option>").join("");
+    const when = row.created_at ? new Date(row.created_at).toLocaleString() : "";
+    const docs = docPaths(row);
+    const docButtons = docs.map((d, i) => '<button type="button" class="admin-doc" data-doc="' + index + ":" + i + '">Open ' + esc(d.name) + "</button>").join("");
+    return '<article class="admin-card"><div class="admin-card-head"><div><h3>' + esc(titleFor(row, kind)) + '</h3><p class="admin-meta">' + esc([row.role_needed || row.role_applied, row.city, when].filter(Boolean).join(" | ")) + '</p></div><span class="admin-badge">' + esc(label(status)) + '</span></div>' +
+      '<div class="admin-fields">' + fieldsFor(row, kind).map(([k, v]) => '<div class="admin-field"><strong>' + esc(k) + "</strong><span>" + esc(v) + "</span></div>").join("") + "</div>" +
+      '<div class="admin-actions"><label>Status <select data-status="' + kind + ":" + index + '">' + options + '</select></label>' +
+      '<button type="button" data-save="' + kind + ":" + index + '">Save status</button>' +
+      '<button type="button" data-pdf="' + kind + ":" + index + '">Download PDF summary</button>' + docButtons + "</div></article>";
+  }
+  function render() {
+    const q = (searchEl.value || "").trim().toLowerCase();
+    const c = clients.map((r, i) => [r, i]).filter(([r]) => matches(r, "client", q));
+    const s = staff.map((r, i) => [r, i]).filter(([r]) => matches(r, "staff", q));
+    document.getElementById("admin-clients").innerHTML = c.length ? c.map(([r, i]) => card(r, "client", i)).join("") : '<div class="admin-empty">No client requirements found.</div>';
+    document.getElementById("admin-staff").innerHTML = s.length ? s.map(([r, i]) => card(r, "staff", i)).join("") : '<div class="admin-empty">No staff applications found.</div>';
+    document.getElementById("admin-client-count").textContent = clients.length;
+    document.getElementById("admin-staff-count").textContent = staff.length;
+    document.getElementById("admin-new-count").textContent = [...clients, ...staff].filter((r) => ["new", "pending", ""].includes(r.status || "")).length;
+  }
+  async function load() {
+    statusEl.hidden = false;
+    statusEl.textContent = "Loading records.";
+    const [c, s, p] = await Promise.all([
+      supabase.from("client_requirements").select("*").order("created_at", { ascending: false }),
+      supabase.from("staff_applications").select("*").order("created_at", { ascending: false }),
+      supabase.from("profiles").select("*")
+    ]);
+    if (c.error) throw c.error;
+    if (s.error) throw s.error;
+    clients = c.data || [];
+    staff = s.data || [];
+    profiles = {};
+    (p.data || []).forEach((row) => { profiles[row.id] = row; });
+    adminDashboard.hidden = false;
+    statusEl.textContent = "Signed in as admin. Records loaded.";
+    render();
+  }
+  function pdfEscape(text) {
+    return String(text).replace(/[^\x20-\x7E]/g, " ").replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+  }
+  function downloadPdf(row, kind) {
+    const lines = ["Easy Hiring Pakistan", kind === "client" ? "Client Requirement Summary" : "Staff Application Summary", titleFor(row, kind), "Status: " + (row.status || "new"), "Submitted: " + (row.created_at || ""), ""];
+    fieldsFor(row, kind).forEach(([k, v]) => lines.push(k + ": " + v));
+    const docs = docPaths(row);
+    if (docs.length) { lines.push("", "Documents in private office storage:"); docs.forEach((d) => lines.push(d.name + ": " + d.path.split("/").pop())); }
+    const wrapped = [];
+    lines.forEach((line) => {
+      const words = String(line).split(/\s+/);
+      let cur = "";
+      words.forEach((w) => { if ((cur + " " + w).trim().length > 92) { wrapped.push(cur); cur = w; } else cur = (cur + " " + w).trim(); });
+      wrapped.push(cur);
+    });
+    const pages = [];
+    for (let i = 0; i < wrapped.length; i += 46) pages.push(wrapped.slice(i, i + 46));
+    let objects = [];
+    const add = (body) => { objects.push(body); return objects.length; };
+    const fontId = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+    const pageIds = [];
+    pages.forEach((pageLines) => {
+      const stream = "BT /F1 11 Tf 50 790 Td 15 TL " + pageLines.map((l, i) => (i ? "T* " : "") + "(" + pdfEscape(l) + ") Tj").join(" ") + " ET";
+      const contentId = add("<< /Length " + stream.length + " >>\nstream\n" + stream + "\nendstream");
+      pageIds.push(add("<< /Type /Page /Parent PAGES_ID 0 R /MediaBox [0 0 595 842] /Contents " + contentId + " 0 R /Resources << /Font << /F1 " + fontId + " 0 R >> >> >>"));
+    });
+    const pagesId = add("<< /Type /Pages /Kids [" + pageIds.map((id) => id + " 0 R").join(" ") + "] /Count " + pageIds.length + " >>");
+    objects = objects.map((o) => o.replace("PAGES_ID", pagesId));
+    const catalogId = add("<< /Type /Catalog /Pages " + pagesId + " 0 R >>");
+    let pdf = "%PDF-1.4\n";
+    const offsets = [0];
+    objects.forEach((body, i) => { offsets.push(pdf.length); pdf += (i + 1) + " 0 obj\n" + body + "\nendobj\n"; });
+    const xref = pdf.length;
+    pdf += "xref\n0 " + (objects.length + 1) + "\n0000000000 65535 f \n" + offsets.slice(1).map((o) => String(o).padStart(10, "0") + " 00000 n ").join("\n") + "\n";
+    pdf += "trailer\n<< /Size " + (objects.length + 1) + " /Root " + catalogId + " 0 R >>\nstartxref\n" + xref + "\n%%EOF";
+    const url = URL.createObjectURL(new Blob([pdf], { type: "application/pdf" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "easy-hiring-" + kind + "-" + String(titleFor(row, kind)).replace(/[^a-z0-9]+/gi, "-").toLowerCase() + ".pdf";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+  adminDashboard.addEventListener("click", async (event) => {
+    const save = event.target.closest("[data-save]");
+    const pdf = event.target.closest("[data-pdf]");
+    const doc = event.target.closest("[data-doc]");
+    try {
+      if (save) {
+        const [kind, index] = save.dataset.save.split(":");
+        const row = kind === "client" ? clients[index] : staff[index];
+        const table = kind === "client" ? "client_requirements" : "staff_applications";
+        const value = adminDashboard.querySelector('[data-status="' + kind + ":" + index + '"]').value;
+        save.disabled = true;
+        const { error } = await supabase.from(table).update({ status: value }).eq("id", row.id);
+        if (error) throw error;
+        row.status = value;
+        statusEl.textContent = "Status saved as " + label(value) + ".";
+        render();
+      } else if (pdf) {
+        const [kind, index] = pdf.dataset.pdf.split(":");
+        downloadPdf(kind === "client" ? clients[index] : staff[index], kind);
+      } else if (doc) {
+        const [index, docIndex] = doc.dataset.doc.split(":");
+        const path = docPaths(staff[index])[docIndex].path;
+        doc.disabled = true;
+        const { data, error } = await supabase.storage.from("documents").createSignedUrl(path, 3600);
+        if (error) throw error;
+        window.open(data.signedUrl, "_blank", "noopener");
+        doc.disabled = false;
+      }
+    } catch (error) {
+      statusEl.hidden = false;
+      statusEl.textContent = "That action did not work. " + ((error && error.message) || "Please try again.");
+      if (save) save.disabled = false;
+      if (doc) doc.disabled = false;
+    }
+  });
+  searchEl.addEventListener("input", render);
+  document.getElementById("admin-refresh").addEventListener("click", () => load().catch((e) => { statusEl.textContent = "Records could not load. " + e.message; }));
+  (async () => {
+    try {
+      if (!configured) { statusEl.textContent = "Account setup is being finished. Please try again shortly."; return; }
+      supabase = await getClient();
+      const user = await currentUser(supabase);
+      if (!user) {
+        statusEl.textContent = "Please sign in with the admin account first.";
+        window.location.replace("../sign-in/?next=admin");
+        return;
+      }
+      const { data: profile } = await supabase.from("profiles").select("*").eq("id", user.id).maybeSingle();
+      if (!profile || profile.role !== "admin") {
+        statusEl.textContent = "This dashboard is for the admin account only. You are signed in as " + (user.email || "a user") + ", and admin access has not been given to this account yet.";
+        return;
+      }
+      await load();
+    } catch (error) {
+      statusEl.textContent = "Admin check did not work. " + ((error && error.message) || "Please sign in again.");
+    }
+  })();
 }

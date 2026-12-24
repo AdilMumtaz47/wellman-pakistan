@@ -101,8 +101,13 @@ nav a{border-bottom:0}
 .menu-btn{padding:10px 15px;transform:none}
 .auth-btn{height:44px;padding:0 10px}
 }
+
+/* Admin dashboard */
+.admin-wrap{max-width:1180px}.admin-head{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between}.admin-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:22px 0}.admin-tools input{max-width:340px;background:#fff}.admin-tools button{margin:0;padding:13px 20px}.admin-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px;margin:22px 0}.admin-stat{background:#fff;border:1px solid #e2edf4;border-radius:22px;padding:20px;box-shadow:0 14px 32px rgba(8,47,77,.07)}.admin-stat strong{display:block;font-size:32px;line-height:1;color:#082f4d}.admin-stat span{color:#587086;font-weight:800}.admin-section{margin-top:42px}.admin-list{display:grid;gap:18px}.admin-card{background:#fff;border:1px solid #e2edf4;border-radius:24px;padding:24px;box-shadow:0 16px 38px rgba(8,47,77,.07)}.admin-card-head{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;justify-content:space-between}.admin-card h3{margin:0;color:#082f4d;font-size:22px}.admin-meta{color:#64748b;font-size:14px;margin:4px 0 0}.admin-badge{display:inline-block;background:#e0f2fe;color:#075985;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:950;text-transform:uppercase;letter-spacing:.05em}.admin-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px 22px;margin:18px 0}.admin-field{background:#f8fcff;border:1px solid #e2edf4;border-radius:16px;padding:12px 14px;min-width:0}.admin-field strong{display:block;color:#082f4d;font-size:13px;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px}.admin-field span{display:block;color:#334e63;overflow-wrap:anywhere;white-space:pre-wrap}.admin-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;border-top:1px solid #e8f0f5;padding-top:18px}.admin-actions label{margin:0}.admin-actions select{width:auto;min-width:170px;padding:11px 13px}.admin-actions button,.admin-doc{margin:0;padding:12px 18px;border-radius:999px;font:inherit;font-weight:900;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}.admin-doc{background:#fff;color:#075985;border:2px solid #bae6fd}.admin-empty{background:#fff;border:1px dashed #7dd3fc;border-radius:22px;padding:26px;color:#587086}.admin-note{font-size:14px;color:#64748b}
+@media(max-width:680px){.admin-tools{display:grid}.admin-tools input{max-width:none}.admin-actions{display:grid}.admin-actions select,.admin-actions button,.admin-doc{width:100%}.admin-card{padding:19px}}
+
 """
-def page(path,title,desc,body,schema=None,crumb=None,og_image=None,breadcrumbs=None):
+def page(path,title,desc,body,schema=None,crumb=None,og_image=None,breadcrumbs=None,noindex=False):
     url=BASE+("/" if path=="index.html" else "/"+path.replace("index.html",""))
     depth=path.count("/")
     rel="../"*depth if depth else "./"
@@ -124,6 +129,7 @@ def page(path,title,desc,body,schema=None,crumb=None,og_image=None,breadcrumbs=N
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title)}</title>
 <meta name="description" content="{html.escape(desc)}">
+{"<meta name=\"robots\" content=\"noindex,nofollow\">" if noindex else ""}
 <link rel="canonical" href="{url}">
 <link rel="icon" href="{rel}favicon.ico">
 <meta property="og:title" content="{html.escape(title)}">
@@ -346,6 +352,19 @@ form.querySelectorAll('.auth-links a').forEach(function(link){var url=new URL(li
     return page("sign-in/index.html","Sign In, Easy Hiring Pakistan","Sign in as a client or staff member at Easy Hiring Pakistan with email verification when account access opens.",body,crumb="Sign In")
 urls.append(account_page("signup"))
 urls.append(account_page("signin"))
+
+def admin_page():
+    body="""<section><div class="wrap admin-wrap"><p class="eyebrow">Office only</p><div class="admin-head"><div><h1>Admin dashboard</h1><p>Client requirements and staff applications in one secure place. Documents open through private signed links that expire after one hour.</p></div></div>
+<div class="auth-status" id="admin-status" aria-live="polite">Checking your admin account.</div>
+<div id="admin-dashboard" hidden>
+<div class="admin-tools"><input id="admin-search" type="search" placeholder="Search name, city, category, phone or email" aria-label="Search records"><button type="button" id="admin-refresh">Refresh records</button></div>
+<div class="admin-stats"><div class="admin-stat"><strong id="admin-client-count">0</strong><span>Client requirements</span></div><div class="admin-stat"><strong id="admin-staff-count">0</strong><span>Staff applications</span></div><div class="admin-stat"><strong id="admin-new-count">0</strong><span>New or pending</span></div></div>
+<div class="admin-section"><h2>Client requirements</h2><div class="admin-list" id="admin-clients"></div></div>
+<div class="admin-section"><h2>Staff applications</h2><div class="admin-list" id="admin-staff"></div></div>
+<p class="admin-note">Keep this page private. Download a PDF summary for office records and open documents only when checking an applicant.</p>
+</div></div></section>"""
+    return page("admin/index.html","Admin Dashboard, Easy Hiring Pakistan","Private admin dashboard for Easy Hiring Pakistan office use.",body,crumb="Admin",noindex=True)
+admin_page()
 faqs=[("How do I hire staff through Easy Hiring Pakistan","Message our office on WhatsApp or send the hire form with your city, role and timings. We shortlist checked staff and arrange the introduction after duties, salary and commission are agreed."),
 ("Are worker phone numbers shown on the website","No. Profiles are protected and contact details stay with our office until both sides agree to an introduction."),
 ("What checks are done before placement","Our office checks identity documents, police character certificate and references before placement. Private documents are never shown on this website."),
@@ -523,6 +542,6 @@ for a in ARTICLES:
 open(os.path.join(ROOT,"styles.css"),"w").write(CSS)
 sitemap='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+"".join(f"<url><loc>{u}</loc></url>\n" for u in urls)+"</urlset>\n"
 open(os.path.join(ROOT,"sitemap.xml"),"w").write(sitemap)
-open(os.path.join(ROOT,"robots.txt"),"w").write(f"User-agent: *\nAllow: /\nSitemap: {BASE}/sitemap.xml\n")
+open(os.path.join(ROOT,"robots.txt"),"w").write(f"User-agent: *\nAllow: /\nDisallow: /admin/\nSitemap: {BASE}/sitemap.xml\n")
 print(len(urls),"pages")
 for u in urls: print(u)
