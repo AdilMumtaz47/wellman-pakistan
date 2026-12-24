@@ -37,21 +37,51 @@ async function writeRow(supabase, table, payload, upsert) {
   }
   throw new Error("Could not save to " + table);
 }
-async function saveProfile(supabase, user, role) {
-  const first = val("first_name"), second = val("second_name");
-  const payload = {
+async function saveProfile(supabase, user, role, forceRole) {
+  const meta = user.user_metadata || {};
+  let existing = {};
+  try {
+    const { data } = await supabase.from("profiles").select("*").eq("id", user.id).maybeSingle();
+    existing = data || {};
+  } catch (error) { existing = {}; }
+  const first = val("first_name") || meta.first_name || existing.first_name || "";
+  const second = val("second_name") || meta.second_name || existing.second_name || "";
+  const core = {
     id: user.id,
-    email: user.email || val("email"),
-    full_name: [first, second].filter(Boolean).join(" ") || undefined,
+    email: user.email || val("email") || existing.email,
+    full_name: [first, second].filter(Boolean).join(" ") || meta.full_name || existing.full_name || undefined,
+    phone: val("phone") || meta.phone || existing.phone || undefined,
+    role: forceRole ? role : (existing.role || role || meta.role || undefined),
+    city: val("city") || meta.city || existing.city || undefined
+  };
+  Object.keys(core).forEach((key) => { if (core[key] === undefined) delete core[key]; });
+  // Save core columns first so optional columns can never block city, phone or role.
+  const { data: updated, error: updateError } = await supabase
+    .from("profiles").update(core).eq("id", user.id).select("*");
+  let saved = updated && updated[0];
+  if (!saved) {
+    const { data: inserted, error: insertError } = await supabase
+      .from("profiles").insert(core).select("*");
+    if (insertError) throw updateError || insertError;
+    saved = inserted && inserted[0];
+  }
+  if (!saved) throw new Error("Profile could not be saved. Please try again.");
+  for (const key of ["phone", "role", "city"]) {
+    if (core[key] && saved[key] !== core[key]) {
+      throw new Error("Profile " + key + " could not be saved. Please try again.");
+    }
+  }
+  // Optional detail columns, ignored if the table does not have them yet.
+  const optional = {
     first_name: first || undefined,
     second_name: second || undefined,
-    phone: val("phone") || undefined,
-    role: role || undefined,
-    city: val("city") || undefined,
-    area: val("area") || undefined
+    area: val("area") || meta.area || existing.area || undefined
   };
-  Object.keys(payload).forEach((key) => { if (payload[key] === undefined) delete payload[key]; });
-  await writeRow(supabase, "profiles", payload, true);
+  Object.keys(optional).forEach((key) => { if (optional[key] === undefined) delete optional[key]; });
+  if (Object.keys(optional).length) {
+    try { await supabase.from("profiles").update(optional).eq("id", user.id); } catch (error) {}
+  }
+  return saved;
 }
 function safeNext() {
   const next = new URLSearchParams(window.location.search).get("next");
@@ -78,6 +108,7 @@ async function sendOtp(supabase, email, role, signup) {
         first_name: val("first_name") || undefined,
         second_name: val("second_name") || undefined,
         full_name: [val("first_name"), val("second_name")].filter(Boolean).join(" ") || undefined,
+        phone: val("phone") || undefined,
         city: val("city") || undefined,
         area: val("area") || undefined
       }
@@ -140,7 +171,7 @@ async function uploadDocuments(supabase, user) {
   return paths;
 }
 async function savePhaseForm(supabase, user, kind) {
-  await saveProfile(supabase, user);
+  await saveProfile(supabase, user, kind === "client" ? "client" : "staff", false);
   if (kind === "client") {
     await writeRow(supabase, "client_requirements", {
       client_id: user.id,
@@ -188,6 +219,36 @@ async function savePhaseForm(supabase, user, kind) {
   }
 }
 
+
+// Header account state on every page.
+async function updateHeaderAuth() {
+  const box = document.querySelector(".auth-actions");
+  if (!box || !configured) return;
+  try {
+    const supabase = await getClient();
+    const user = await currentUser(supabase);
+    if (!user) return;
+    const home = box.dataset.home || "./";
+    let role = user.user_metadata && user.user_metadata.role;
+    if (!role) {
+      try {
+        const { data } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
+        role = data && data.role;
+      } catch (error) {}
+    }
+    const form = role === "staff" ? "apply/" : "hire/";
+    box.innerHTML =
+      '<a class="auth-btn auth-signin" href="' + home + form + '" title="' + (user.email || "Your account") + '">' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-6 8-6s6.5 2 8 6"/></svg>Account</a>' +
+      '<button class="auth-btn auth-signup" type="button" id="header-sign-out">Sign Out</button>';
+    document.getElementById("header-sign-out").addEventListener("click", async () => {
+      await supabase.auth.signOut();
+      window.location.href = home + "sign-in/";
+    });
+  } catch (error) {}
+}
+updateHeaderAuth();
+
 // Sign up first, then sign in with the same account. After sign in,
 // return to the hire or apply form that sent the person here.
 const accountForm = document.getElementById("account-form");
@@ -216,6 +277,11 @@ if (accountForm) {
       window.location.replace(next ? "../" + next + "/" : formPath(role));
     }).catch(() => {});
   }
+  const phoneInput = document.getElementById("phone");
+  if (phoneInput) phoneInput.addEventListener("input", () => {
+    const digits = phoneInput.value.replace(/\D/g, "").slice(0, 11);
+    phoneInput.value = digits.length > 4 ? digits.slice(0, 4) + "-" + digits.slice(4) : digits;
+  });
   let codeSent = false;
   accountForm.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -241,13 +307,13 @@ if (accountForm) {
       } else {
         const user = await verifyOtp(supabase, email, val("verification_code"));
         if (signup) {
-          await saveProfile(supabase, user, role);
+          await saveProfile(supabase, user, role, true);
           sessionStorage.setItem("easyHiringAccountEmail", email);
           await supabase.auth.signOut();
           setStatus("Account created. Taking you to sign in with the same account.");
           window.location.href = accountPath("sign-in", next || (role === "staff" ? "apply" : "hire"), role, true);
         } else {
-          await saveProfile(supabase, user);
+          await saveProfile(supabase, user, role, false);
           sessionStorage.removeItem("easyHiringAccountEmail");
           setStatus("Signed in. Taking you back to your form.");
           window.location.href = next ? "../" + next + "/" : formPath(role);

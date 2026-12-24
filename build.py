@@ -69,7 +69,37 @@ footer{background:radial-gradient(circle at 92% 0,rgba(123,92,224,.34),transpare
 .web-designing-page,.web-designing-section{font-size:15.5px;line-height:1.65}.web-designing-page section{padding:52px 0}.web-designing-page h1{font-size:clamp(30px,4vw,40px);line-height:1.15;letter-spacing:-.8px;margin:0 0 16px}.web-designing-page h2,.web-designing-section h2{font-size:clamp(24px,3vw,32px);line-height:1.2;letter-spacing:-.6px;margin:0 0 12px}.web-designing-page .card h2,.web-designing-page .card h3,.web-designing-section .card h3{font-size:18px;line-height:1.35;margin:0 0 8px}.web-designing-page p,.web-designing-section p,.web-designing-page .section-head p,.web-designing-section .section-head p,.web-designing-page .cta p{font-size:15.5px;line-height:1.65}.web-designing-page .card,.web-designing-section .card{padding:22px}.web-designing-page .cta{padding:36px}@media(max-width:680px){.web-designing-page section{padding:40px 0}.web-designing-page h1{font-size:28px}.web-designing-page h2,.web-designing-section h2{font-size:23px}.web-designing-page p,.web-designing-section p,.web-designing-page .section-head p,.web-designing-section .section-head p,.web-designing-page .cta p{font-size:15px}.web-designing-page .cta{padding:26px 20px}.web-designing-section .hero-actions,.web-designing-page .hero-actions{display:grid;grid-template-columns:1fr;width:100%}.web-designing-section .hero-actions .btn,.web-designing-page .hero-actions .btn{width:100%;min-width:0;box-sizing:border-box;text-align:center}}
 .hero-trust{display:flex;flex-wrap:wrap;gap:10px 18px;list-style:none;padding:0;margin:20px 0 0;color:#e0f2fe;font-size:14px;font-weight:800}.hero-trust li{display:flex;align-items:center;gap:8px}.hero-trust li:before{content:"✓";display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#dcfce7;color:#15803d;font-size:13px;font-weight:950}.verify-copy p{font-size:17px;line-height:1.75}.matrix{padding:14px 26px}.matrix-row{grid-template-columns:auto 1fr;gap:16px;padding:18px 0}.matrix-row .check{order:-1;margin-top:2px}.matrix-row strong{font-size:17px}.matrix-row span{line-height:1.55}@media(max-width:1240px){.bar{flex-wrap:wrap}.menu-btn{display:inline-flex}nav{display:none;order:3;width:100%;margin-left:0;flex-direction:column;align-items:stretch;gap:6px;padding:8px 0 4px}nav.open{display:flex}nav a{font-size:15px;background:#f0f9ff;padding:11px 14px;border-radius:14px}.nav-cta{text-align:center}}@media(max-width:1040px){.hero-grid{grid-template-columns:1fr}.steps{grid-template-columns:repeat(2,1fr)}.grid.four{grid-template-columns:repeat(2,1fr)}.footer-grid{grid-template-columns:1fr 1fr}.verify-grid{grid-template-columns:1fr}}
 @media(max-width:680px){.wrap{padding:0 17px}.topbar .wrap{justify-content:center;text-align:center}.topbar span:last-child{display:none}.bar{gap:12px;padding-top:10px;padding-bottom:11px}.bar img{height:52px;width:52px}.brand{font-size:21px}.brand small{font-size:10px;letter-spacing:4.4px;padding-left:4.4px}nav{gap:6px}nav a{font-size:15px;padding:11px 14px;border-radius:14px}.nav-cta{padding:12px 14px}.bar{justify-content:space-between;align-items:center}.logo-lockup{align-items:center}.menu-btn{padding:10px 14px;align-self:center;transform:translateY(-14px)}.hero{padding:52px 0 58px}.hero h1{font-size:42px;letter-spacing:-1.5px}.hero .lead{font-size:17px}.visual-panel{padding:23px 23px 96px;border-radius:28px}.hero{padding-bottom:96px}.trust-strip .wrap{grid-template-columns:1fr 1fr}.trust-strip div{border-top:1px solid #e5edf3}.trust-strip div:nth-child(odd){border-left:0}section{padding:52px 0}.grid.two,.grid.three,.grid.four,.steps{grid-template-columns:1fr}.cta{padding:32px 24px;border-radius:28px}form{padding:24px 19px}.footer-grid{grid-template-columns:1fr;gap:30px}.float{right:14px;bottom:14px;padding:13px 17px}.hero-trust{display:grid;gap:9px;margin-top:18px}.hero-actions .btn{flex:1 1 150px}.verify-grid{gap:22px}.matrix{padding:8px 19px;border-radius:24px}.matrix-row{gap:13px;padding:16px 0}.verify-copy .btn{width:100%}}
-@media(max-width:380px){.brand{font-size:19px}.bar img{height:48px;width:48px}.hero h1{font-size:38px}.hero-actions .btn{width:100%}.panel-logo strong{font-size:21px}}"""
+@media(max-width:380px){.brand{font-size:19px}.bar img{height:48px;width:48px}.hero h1{font-size:38px}.hero-actions .btn{width:100%}.panel-logo strong{font-size:21px}}
+/* Clean header with clear account buttons */
+.bar{gap:12px}
+.bar img{height:56px;width:56px}
+.brand{font-size:23px}
+nav{gap:11px}
+nav a{font-size:13px;padding:8px 2px;border-bottom:2px solid transparent;transition:color .15s ease,border-color .15s ease}
+nav a:hover{color:#6d4bd8;border-bottom-color:#13b7e8}
+.auth-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto;margin-left:4px}
+.auth-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;text-decoration:none;font:inherit;font-weight:900;font-size:13px;line-height:1;padding:11px 15px;cursor:pointer;border-radius:999px;white-space:nowrap;transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease}
+.auth-btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.auth-signin{background:#fff;color:#082f4d;border:1.5px solid #bfe3f2;box-shadow:0 6px 16px rgba(8,47,77,.07)}
+.auth-signin:hover{color:#6d4bd8;border-color:#7b5ce0;transform:translateY(-1px)}
+.auth-signup{background:linear-gradient(135deg,#078fc4,#7b5ce0);color:#fff;border:1.5px solid transparent;box-shadow:0 10px 22px rgba(90,80,200,.30)}
+.auth-signup:hover{transform:translateY(-1px);box-shadow:0 14px 26px rgba(90,80,200,.36)}
+@media(max-width:1240px){
+.bar{flex-wrap:wrap;row-gap:10px}
+.logo-lockup{order:1}
+.menu-btn{order:2;margin-left:auto;transform:none}
+.auth-actions{order:3;width:100%;margin-left:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.auth-btn{padding:13px 16px;font-size:14.5px}
+nav{order:4}
+nav a{border-bottom:0}
+}
+@media(max-width:680px){
+.bar{padding-top:10px;padding-bottom:12px;gap:10px}
+.bar img{height:50px;width:50px}
+.menu-btn{padding:10px 15px;transform:none}
+.auth-btn{padding:12px 10px}
+}
+"""
 def page(path,title,desc,body,schema=None,crumb=None,og_image=None,breadcrumbs=None):
     url=BASE+("/" if path=="index.html" else "/"+path.replace("index.html",""))
     depth=path.count("/")
@@ -81,7 +111,7 @@ def page(path,title,desc,body,schema=None,crumb=None,og_image=None,breadcrumbs=N
     if breadcrumbs:
         schemas.append({"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":i+1,"name":n,"item":BASE+u} for i,(n,u) in enumerate(breadcrumbs)]})
     elif crumb: schemas.append({"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":BASE+"/"},{"@type":"ListItem","position":2,"name":crumb,"item":url}]})
-    nav=[("Home",""),("How It Works","how-it-works/"),("Verified Badge","verified-badge/"),("Staff Profiles","worker-profiles/"),("New Jobs","for-employers/"),("For Job Seekers","for-job-seekers/"),("Blog","blog/"),("FAQ","faq/"),("Privacy Policy","privacy/"),("Sign Up","sign-up/"),("Sign In","sign-in/"),("Contact","contact/")]
+    nav=[("Home",""),("How It Works","how-it-works/"),("Verified Badge","verified-badge/"),("Staff Profiles","worker-profiles/"),("New Jobs","for-employers/"),("For Job Seekers","for-job-seekers/"),("Blog","blog/"),("FAQ","faq/"),("Contact","contact/")]
     navhtml="".join(f'<a href="{rel}{u}">{n}</a>' for n,u in nav)
     foot_cats="".join(f'<div><a href="{rel}categories/{s}/">{n}</a></div>' for s,n,d in CATS)
     foot_cities="".join(f'<div><a href="{rel}cities/{slug(c)}/">{c}</a></div>' for c in CITIES)
@@ -103,11 +133,12 @@ def page(path,title,desc,body,schema=None,crumb=None,og_image=None,breadcrumbs=N
 <script type="application/ld+json">{json.dumps(schemas)}</script>
 </head>
 <body>
-<div class="topbar"><div class="wrap"><span>Checked staff and protected contact details</span><span>Islamabad, Rawalpindi, Jhelum, Lahore, Sargodha, Faisalabad, Multan, Abbottabad, Peshawar, Hyderabad Sindh and Karachi</span></div></div><header><div class="wrap bar"><a class="logo-lockup" href="{rel}"><img src="{rel}images/logo.png" alt="Easy Hiring Pakistan logo"><span class="brand">Easy Hiring<small>Pakistan</small></span></a><button class="menu-btn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="site-nav"><span class="menu-lines" aria-hidden="true"><span></span><span></span><span></span></span>Menu</button><nav id="site-nav">{navhtml}<a class="nav-cta" href="{WA}">WhatsApp Office</a></nav></div></header>
+<div class="topbar"><div class="wrap"><span>Checked staff and protected contact details</span><span>Islamabad, Rawalpindi, Jhelum, Lahore, Sargodha, Faisalabad, Multan, Abbottabad, Peshawar, Hyderabad Sindh and Karachi</span></div></div><header><div class="wrap bar"><a class="logo-lockup" href="{rel}"><img src="{rel}images/logo.png" alt="Easy Hiring Pakistan logo"><span class="brand">Easy Hiring<small>Pakistan</small></span></a><button class="menu-btn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="site-nav"><span class="menu-lines" aria-hidden="true"><span></span><span></span><span></span></span>Menu</button><nav id="site-nav">{navhtml}</nav><div class="auth-actions" data-home="{rel}"><a class="auth-btn auth-signin" href="{rel}sign-in/"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-6 8-6s6.5 2 8 6"/></svg>Sign In</a><a class="auth-btn auth-signup" href="{rel}sign-up/">Sign Up<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div></div></header>
 <main>{body}</main>
 <footer><div class="wrap"><div class="footer-grid"><div><div class="footer-brand"><img src="{rel}images/logo.png" alt="Easy Hiring Pakistan logo"><div><strong>Easy Hiring</strong><span>Pakistan</span></div></div><p>Trusted staff hiring and jobs service. Both sides talk to our office first, so contact details stay protected and introductions stay safe.</p><p>Office No 5, Sardar Arcade, G-11 Markaz, Islamabad</p><div class="footer-contact"><a href="{WA}">WhatsApp our office</a><a href="mailto:{EMAIL}">{EMAIL}</a></div><div class="footer-dept"><h3>Department emails</h3><a href="mailto:ceo@easyhiringpakistan.com">ceo@easyhiringpakistan.com</a><a href="mailto:hr@easyhiringpakistan.com">hr@easyhiringpakistan.com</a><a href="mailto:accounts@easyhiringpakistan.com">accounts@easyhiringpakistan.com</a><a href="mailto:team@easyhiringpakistan.com">team@easyhiringpakistan.com</a><a href="mailto:legal@easyhiringpakistan.com">legal@easyhiringpakistan.com</a><a href="mailto:media@easyhiringpakistan.com">media@easyhiringpakistan.com</a><a href="mailto:e-support@easyhiringpakistan.com">e-support@easyhiringpakistan.com</a></div></div><div class="footer-col"><h3>Services</h3>{foot_cats}</div><div class="footer-col"><h3>Cities</h3>{foot_cities}</div><div class="footer-col"><h3>Company</h3><div><a href="{rel}about/">About</a></div><div><a href="{rel}how-it-works/">How It Works</a></div><div><a href="{rel}verified-badge/">Verified Staff Badge</a></div><div><a href="{rel}safety-verification/">Safety and Verification</a></div><div><a href="{rel}worker-profiles/">Staff Profiles</a></div><div><a href="{rel}apply/">Apply as Worker</a></div><div><a href="{rel}hire/">Hire Staff</a></div><div><a href="{rel}sign-up/">Sign Up</a></div><div><a href="{rel}sign-in/">Sign In</a></div><div><a href="{rel}blog/">Blog</a></div><div><a href="{rel}faq/">FAQ</a></div><div><a href="{rel}privacy/">Privacy Policy</a></div><div><a href="{rel}web-designing/">Web Designing</a></div><div><a href="{rel}contact/">Contact</a></div><div><a href="{rel}terms/">Terms</a></div></div></div><div class="footer-bottom"><span>Website designed by <a href="https://www.fiverr.com/adil_malik_786">Adil Malik</a></span><span>Easy Hiring Pakistan. Checked introductions through our office.</span><span>Protected profiles. Clear duties. Fair commission.</span></div></div></footer>
 <a class="float" href="{WA}">WhatsApp Us</a>
 <script>document.querySelector(".menu-btn").addEventListener("click",function(){{var nav=document.getElementById("site-nav");var open=nav.classList.toggle("open");this.setAttribute("aria-expanded",open);this.setAttribute("aria-label",open?"Close menu":"Open menu");}});</script>
+<script src="{rel}supabase-config.js"></script><script type="module" src="{rel}supabase-app.js"></script>
 </body>
 </html>"""
     head,sep,rest=doc.partition("</head>")
@@ -248,7 +279,7 @@ function line(label,id){var v=value(id);return v?label+": "+v:"";}
 <p class="field-help">Fields marked with a star are required. Please review the WhatsApp message before sending.</p>
 </form>
 <p>Office address is Office No 5, Sardar Arcade, G 11 Markaz, Islamabad. You can also call or visit our office for registration guidance.</p>
-</div></section>{script}<script src="../supabase-config.js"></script><script type="module" src="../supabase-app.js"></script>"""
+</div></section>{script}"""
     return page(path,title,desc,body,crumb=heading)
 urls.append(phase_two_form("apply/index.html","Apply as Worker, Easy Hiring Pakistan","Apply for staff jobs through Easy Hiring Pakistan with protected contact details, document readiness and office verification.","Apply as worker","Tell our office about yourself and your work experience. Your contact details stay protected and are shared with a client only with your explicit consent.","staff"))
 urls.append(phase_two_form("hire/index.html","Hire Staff, Easy Hiring Pakistan","Hire checked staff through Easy Hiring Pakistan with a simple requirement form and protected contact details.","Hire staff","Tell our office what staff you need. We will guide you about suitable checked staff, duties, salary and the next step.","client"))
@@ -265,6 +296,7 @@ def account_page(kind):
 <div><label for="first_name">First name <span class="required-mark">*</span></label><input id="first_name" name="first_name" autocomplete="given-name" required></div>
 <div><label for="second_name">Second name <span class="required-mark">*</span></label><input id="second_name" name="second_name" autocomplete="family-name" required></div>
 <div class="full"><label for="email">Email address <span class="required-mark">*</span></label><input id="email" name="email" type="email" autocomplete="email" required><p class="field-help">Your six digit verification code will come to this email.</p></div>
+<div class="full"><label for="phone">Mobile or WhatsApp number <span class="required-mark">*</span></label><input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="03xx-xxxxxxx" pattern="03[0-9]{{2}}-[0-9]{{7}}" required><p class="field-help">Start with 03. The dash is added automatically.</p></div>
 <div><label for="city">City <span class="required-mark">*</span></label><select id="city" name="city" required>{cities}<option>Other city</option></select></div>
 <div><label for="area">Area <span class="required-mark">*</span></label><input id="area" name="area" autocomplete="address-level3" placeholder="For example G 11, DHA, Model Town" required></div>
 <div class="full"><label for="verification_code">Email verification code</label><input id="verification_code" name="verification_code" inputmode="numeric" autocomplete="one-time-code" placeholder="Six digit code from your email" disabled><p class="field-help">Tap the button below first and we will email your code.</p></div>
@@ -306,7 +338,7 @@ form.querySelectorAll('.auth-links a').forEach(function(link){var url=new URL(li
 <div class="auth-links"><span>{switch_text}</span>{switch_link}</div>
 </form>
 <p>Office address is Office No 5, Sardar Arcade, G 11 Markaz, Islamabad. You can also message our office on WhatsApp for guidance.</p>
-</div></section>{script}<script src="../supabase-config.js"></script><script type="module" src="../supabase-app.js"></script>"""
+</div></section>{script}"""
     if signup:
         return page("sign-up/index.html","Sign Up, Easy Hiring Pakistan","Sign up as a client or staff member at Easy Hiring Pakistan with email verification, city and area details.",body,crumb="Sign Up")
     return page("sign-in/index.html","Sign In, Easy Hiring Pakistan","Sign in as a client or staff member at Easy Hiring Pakistan with email verification when account access opens.",body,crumb="Sign In")
