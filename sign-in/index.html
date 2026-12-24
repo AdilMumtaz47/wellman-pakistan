@@ -17,7 +17,7 @@
 </head>
 <body>
 <div class="topbar"><div class="wrap"><span>Checked staff and protected contact details</span><span>Islamabad, Rawalpindi, Jhelum, Lahore, Sargodha, Faisalabad, Multan, Abbottabad, Peshawar, Hyderabad Sindh and Karachi</span></div></div><header><div class="wrap bar"><a class="logo-lockup" href="../"><img src="../images/logo.png" alt="Easy Hiring Pakistan logo"><span class="brand">Easy Hiring<small>Pakistan</small></span></a><button class="menu-btn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="site-nav"><span class="menu-lines" aria-hidden="true"><span></span><span></span><span></span></span>Menu</button><nav id="site-nav"><a href="../">Home</a><a href="../how-it-works/">How It Works</a><a href="../verified-badge/"><strong>Verified Badge</strong></a><a href="../worker-profiles/">Staff Profiles</a><a href="../for-employers/">New Jobs</a><a href="../for-job-seekers/">For Job Seekers</a><a href="../blog/">Blog</a><a href="../faq/">FAQ</a><a href="../privacy/">Privacy Policy</a><a href="../sign-up/">Sign Up</a><a href="../sign-in/">Sign In</a><a href="../contact/">Contact</a><a class="nav-cta" href="https://wa.me/923215252052">WhatsApp Office</a></nav></div></header>
-<main><section><div class="wrap auth-page"><p class="eyebrow">Easy Hiring Pakistan account</p><h1>Sign In</h1><p>Sign in with your email address and the six digit verification code sent to your email. Choose whether you are a client hiring staff or staff looking for work.</p>
+<main><section><div class="wrap auth-page"><p class="eyebrow">Easy Hiring Pakistan account</p><h1>Sign In</h1><p>Sign in with the same email address you used for sign up. We will email a six digit verification code, then take you back to your form.</p>
 <form id="account-form" data-account-kind="signin" novalidate>
 <p class="form-note">We email a six digit code for sign in. No password is collected.</p>
 <fieldset><legend>I am signing in as</legend><div class="account-choice">
@@ -29,9 +29,9 @@
 <div class="full"><label for="email">Email address <span class="required-mark">*</span></label><input id="email" name="email" type="email" autocomplete="email" required><p class="field-help">Use the same email address you used for sign up.</p></div>
 <div class="full"><label for="verification_code">Email verification code</label><input id="verification_code" name="verification_code" inputmode="numeric" autocomplete="one-time-code" placeholder="Six digit code from your email" disabled><p class="field-help">Tap the button below first and we will email your code. No password is collected.</p></div>
 </div></fieldset>
-<div class="form-actions"><button class="btn" type="submit">Send Code to My Email</button><a class="btn alt" id="account-next" href="../hire/">Continue to Hire Staff</a></div>
+<div class="form-actions"><button class="btn" type="submit">Send Code to My Email</button></div>
 <div class="auth-status" id="account-status" tabindex="-1" aria-live="polite" hidden></div>
-<div class="auth-links"><span>New to Easy Hiring Pakistan</span><a href="../sign-up/">Sign Up</a><a href="../hire/">Hire Staff</a><a href="../apply/">Apply as Worker</a></div>
+<div class="auth-links"><span>New to Easy Hiring Pakistan</span><a href="../sign-up/">Sign Up</a></div>
 </form>
 <p>Office address is Office No 5, Sardar Arcade, G 11 Markaz, Islamabad. You can also message our office on WhatsApp for guidance.</p>
 </div></section>
@@ -39,16 +39,11 @@
 (function(){
 var form=document.getElementById("account-form");
 if(!form)return;
-var next=document.getElementById("account-next");
-var status=document.getElementById("account-status");
-function selectedType(){var checked=form.querySelector('input[name="account_type"]:checked');return checked?checked.value:"client";}
-function updateNext(){
-var staff=selectedType()==="staff";
-next.href=staff?"../apply/":"../hire/";
-next.textContent=staff?"Continue to Apply as Worker":"Continue to Hire Staff";
-}
-form.querySelectorAll('input[name="account_type"]').forEach(function(input){input.addEventListener("change",updateNext);});
-updateNext();
+var params=new URLSearchParams(window.location.search);
+var role=params.get("role");
+if(role==="client"||role==="staff"){var input=form.querySelector('input[name="account_type"][value="'+role+'"]');if(input)input.checked=true;}
+var next=params.get("next");
+form.querySelectorAll('.auth-links a').forEach(function(link){var url=new URL(link.href);if(next)url.searchParams.set("next",next);if(role)url.searchParams.set("role",role);link.href=url.toString();});
 })();
 </script><script src="../supabase-config.js"></script><script type="module" src="../supabase-app.js"></script></main>
 <footer><div class="wrap"><div class="footer-grid"><div><div class="footer-brand"><img src="../images/logo.png" alt="Easy Hiring Pakistan logo"><div><strong>Easy Hiring</strong><span>Pakistan</span></div></div><p>Trusted staff hiring and jobs service. Both sides talk to our office first, so contact details stay protected and introductions stay safe.</p><p>Office No 5, Sardar Arcade, G-11 Markaz, Islamabad</p><div class="footer-contact"><a href="https://wa.me/923215252052">WhatsApp our office</a><a href="mailto:hr@easyhiringpakistan.com">hr@easyhiringpakistan.com</a></div><div class="footer-dept"><h3>Department emails</h3><a href="mailto:ceo@easyhiringpakistan.com">ceo@easyhiringpakistan.com</a><a href="mailto:hr@easyhiringpakistan.com">hr@easyhiringpakistan.com</a><a href="mailto:accounts@easyhiringpakistan.com">accounts@easyhiringpakistan.com</a><a href="mailto:team@easyhiringpakistan.com">team@easyhiringpakistan.com</a><a href="mailto:legal@easyhiringpakistan.com">legal@easyhiringpakistan.com</a><a href="mailto:media@easyhiringpakistan.com">media@easyhiringpakistan.com</a><a href="mailto:e-support@easyhiringpakistan.com">e-support@easyhiringpakistan.com</a></div></div><div class="footer-col"><h3>Services</h3><div><a href="../categories/nursing/">Nursing Staff</a></div><div><a href="../categories/patient-attendant/">Patient Attendants</a></div><div><a href="../categories/elder-care/">Elder Care</a></div><div><a href="../categories/maid/">House Maids</a></div><div><a href="../categories/babysitter/">Babysitter and Nannies</a></div><div><a href="../categories/cook/">Chef and Cook</a></div><div><a href="../categories/batman/">Batman and Helper</a></div><div><a href="../categories/driver/">Driver</a></div><div><a href="../categories/security-guards/">Security Guards</a></div><div><a href="../categories/office-staff/">Office Staff</a></div></div><div class="footer-col"><h3>Cities</h3><div><a href="../cities/islamabad/">Islamabad</a></div><div><a href="../cities/rawalpindi/">Rawalpindi</a></div><div><a href="../cities/jhelum/">Jhelum</a></div><div><a href="../cities/lahore/">Lahore</a></div><div><a href="../cities/sargodha/">Sargodha</a></div><div><a href="../cities/faisalabad/">Faisalabad</a></div><div><a href="../cities/multan/">Multan</a></div><div><a href="../cities/abbottabad/">Abbottabad</a></div><div><a href="../cities/peshawar/">Peshawar</a></div><div><a href="../cities/hyderabad-sindh/">Hyderabad Sindh</a></div><div><a href="../cities/karachi/">Karachi</a></div></div><div class="footer-col"><h3>Company</h3><div><a href="../about/">About</a></div><div><a href="../how-it-works/">How It Works</a></div><div><a href="../verified-badge/"><strong>Verified Staff Badge</strong></a></div><div><a href="../safety-verification/">Safety and Verification</a></div><div><a href="../worker-profiles/">Staff Profiles</a></div><div><a href="../apply/">Apply as Worker</a></div><div><a href="../hire/">Hire Staff</a></div><div><a href="../sign-up/">Sign Up</a></div><div><a href="../sign-in/">Sign In</a></div><div><a href="../blog/">Blog</a></div><div><a href="../faq/">FAQ</a></div><div><a href="../privacy/">Privacy Policy</a></div><div><a href="../web-designing/">Web Designing</a></div><div><a href="../contact/">Contact</a></div><div><a href="../terms/">Terms</a></div></div></div><div class="footer-bottom"><span>Website designed by <a href="https://www.fiverr.com/adil_malik_786">Adil Malik</a></span><span>Easy Hiring Pakistan. Checked introductions through our office.</span><span>Protected profiles. Clear duties. Fair commission.</span></div></div></footer>

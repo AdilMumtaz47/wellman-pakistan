@@ -39,17 +39,34 @@ async function writeRow(supabase, table, payload, upsert) {
 }
 async function saveProfile(supabase, user, role) {
   const first = val("first_name"), second = val("second_name");
-  await writeRow(supabase, "profiles", {
+  const payload = {
     id: user.id,
     email: user.email || val("email"),
     full_name: [first, second].filter(Boolean).join(" ") || undefined,
     first_name: first || undefined,
     second_name: second || undefined,
     phone: val("phone") || undefined,
-    role,
+    role: role || undefined,
     city: val("city") || undefined,
     area: val("area") || undefined
-  }, true);
+  };
+  Object.keys(payload).forEach((key) => { if (payload[key] === undefined) delete payload[key]; });
+  await writeRow(supabase, "profiles", payload, true);
+}
+function safeNext() {
+  const next = new URLSearchParams(window.location.search).get("next");
+  return next === "hire" || next === "apply" ? next : "";
+}
+function formPath(kindOrRole) {
+  return kindOrRole === "staff" || kindOrRole === "apply" ? "../apply/" : "../hire/";
+}
+function accountPath(page, next, role, created) {
+  const params = new URLSearchParams();
+  if (next) params.set("next", next);
+  if (role) params.set("role", role);
+  if (created) params.set("created", "1");
+  const query = params.toString();
+  return "../" + page + "/" + (query ? "?" + query : "");
 }
 async function sendOtp(supabase, email, role, signup) {
   const { error } = await supabase.auth.signInWithOtp({
@@ -77,14 +94,8 @@ async function currentUser(supabase) {
   const { data } = await supabase.auth.getSession();
   return data.session ? data.session.user : null;
 }
-async function ensureUser(supabase, role, signup) {
-  let user = await currentUser(supabase);
-  if (user) return user;
-  const email = val("email"), code = val("verification_code");
-  if (!code) return null;
-  user = await verifyOtp(supabase, email, code);
-  await saveProfile(supabase, user, role);
-  return user;
+async function ensureUser(supabase) {
+  return currentUser(supabase);
 }
 function whatsappMessage(kind) {
   const line = (label, id) => val(id) ? label + ": " + val(id) : "";
@@ -129,7 +140,7 @@ async function uploadDocuments(supabase, user) {
   return paths;
 }
 async function savePhaseForm(supabase, user, kind) {
-  await saveProfile(supabase, user, kind === "client" ? "client" : "staff");
+  await saveProfile(supabase, user);
   if (kind === "client") {
     await writeRow(supabase, "client_requirements", {
       client_id: user.id,
@@ -177,40 +188,43 @@ async function savePhaseForm(supabase, user, kind) {
   }
 }
 
-// Send code buttons on hire and apply forms.
-document.querySelectorAll("[data-send-code]").forEach((button) => {
-  button.addEventListener("click", async () => {
-    const email = val("email");
-    if (!email) { setStatus("Please write your email address first, then tap Send Code."); return; }
-    if (!configured) { setStatus("Email code setup is being finished. You can still send this form on WhatsApp now."); return; }
-    button.disabled = true;
-    try {
-      const supabase = await getClient();
-      const form = document.getElementById("phase-two-form");
-      const role = form && form.dataset.formKind === "client" ? "client" : "staff";
-      await sendOtp(supabase, email, role, true);
-      setStatus("Code sent to " + email + ". Write the six digit code here, then submit the form.");
-      const code = document.getElementById("verification_code");
-      if (code) code.focus();
-    } catch (error) {
-      setStatus("Code could not be sent. " + error.message + " You can still send this form on WhatsApp.");
-    } finally { button.disabled = false; }
-  });
-});
-
-// Sign up and sign in two step OTP flow.
+// Sign up first, then sign in with the same account. After sign in,
+// return to the hire or apply form that sent the person here.
 const accountForm = document.getElementById("account-form");
 if (accountForm) {
+  const signup = accountForm.dataset.accountKind === "signup";
+  const params = new URLSearchParams(window.location.search);
+  const next = safeNext();
+  const roleParam = params.get("role");
+  if (roleParam === "client" || roleParam === "staff") {
+    const input = accountForm.querySelector('input[name="account_type"][value="' + roleParam + '"]');
+    if (input) input.checked = true;
+  }
+  if (!signup && params.get("created") === "1") {
+    setStatus("Account created. Please sign in with the same email address to continue to your form.");
+    const savedEmail = sessionStorage.getItem("easyHiringAccountEmail");
+    const emailInput = document.getElementById("email");
+    if (savedEmail && emailInput) emailInput.value = savedEmail;
+  }
+  // A person who is already signed in goes straight back to the form.
+  if (configured) {
+    getClient().then(async (supabase) => {
+      const user = await currentUser(supabase);
+      if (!user) return;
+      const roleInput = accountForm.querySelector('input[name="account_type"]:checked');
+      const role = (user.user_metadata && user.user_metadata.role) || (roleInput ? roleInput.value : "client");
+      window.location.replace(next ? "../" + next + "/" : formPath(role));
+    }).catch(() => {});
+  }
   let codeSent = false;
   accountForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!accountForm.checkValidity()) { accountForm.reportValidity(); return; }
-    const signup = accountForm.dataset.accountKind === "signup";
     const roleInput = accountForm.querySelector('input[name="account_type"]:checked');
     const role = roleInput ? roleInput.value : "client";
     const email = val("email");
     if (!configured) {
-      setStatus("Email code setup is being finished, so no code was sent yet. Please continue with the form below and our office will guide you on WhatsApp.");
+      setStatus("Email code setup is being finished, so no code was sent yet. Please try again shortly.");
       return;
     }
     const submit = accountForm.querySelector('button[type="submit"]');
@@ -226,20 +240,78 @@ if (accountForm) {
         setStatus("Code sent to " + email + ". Write the six digit code and tap verify.");
       } else {
         const user = await verifyOtp(supabase, email, val("verification_code"));
-        await saveProfile(supabase, user, role);
-        setStatus("Verified. Taking you to the next form.");
-        window.location.href = role === "staff" ? "../apply/" : "../hire/";
+        if (signup) {
+          await saveProfile(supabase, user, role);
+          sessionStorage.setItem("easyHiringAccountEmail", email);
+          await supabase.auth.signOut();
+          setStatus("Account created. Taking you to sign in with the same account.");
+          window.location.href = accountPath("sign-in", next || (role === "staff" ? "apply" : "hire"), role, true);
+        } else {
+          await saveProfile(supabase, user);
+          sessionStorage.removeItem("easyHiringAccountEmail");
+          setStatus("Signed in. Taking you back to your form.");
+          window.location.href = next ? "../" + next + "/" : formPath(role);
+        }
       }
     } catch (error) {
-      setStatus("Something did not work. " + error.message);
+      const message = error.message || "Please try again.";
+      if (!signup && /not found|signups not allowed|user/i.test(message)) {
+        setStatus("This email does not have an account yet. Please sign up first, then sign in with the same account. " + message);
+      } else {
+        setStatus("Something did not work. " + message);
+      }
     } finally { submit.disabled = false; }
   });
 }
 
-// Hire and apply forms save to Supabase when signed in or a code is given,
-// and always keep WhatsApp as the office backup.
+// Hire and apply are account only. Unauthenticated visitors go to
+// sign up first. WhatsApp backup opens only after sign in.
 const phaseForm = document.getElementById("phase-two-form");
 if (phaseForm) {
+  const kind = phaseForm.dataset.formKind;
+  const next = kind === "client" ? "hire" : "apply";
+  const role = kind === "client" ? "client" : "staff";
+  const gate = document.getElementById("auth-gate");
+  async function requireSignedIn() {
+    if (!configured) {
+      if (gate) gate.textContent = "Account sign in setup is being finished. Please try again shortly.";
+      return null;
+    }
+    const supabase = await getClient();
+    const user = await currentUser(supabase);
+    if (!user) {
+      if (gate) gate.textContent = "Please sign up first, then sign in with the same account. Taking you to sign up.";
+      window.location.replace(accountPath("sign-up", next, role));
+      return null;
+    }
+    return { supabase, user };
+  }
+  requireSignedIn().then(async (auth) => {
+    if (!auth) return;
+    const { supabase, user } = auth;
+    const meta = user.user_metadata || {};
+    let profile = {};
+    try {
+      const { data } = await supabase.from("profiles").select("*").eq("id", user.id).maybeSingle();
+      profile = data || {};
+    } catch (error) { profile = {}; }
+    const fill = (id, value) => {
+      const el = document.getElementById(id);
+      if (el && value && !el.value) el.value = value;
+    };
+    fill("email", user.email || profile.email);
+    fill("first_name", profile.first_name || meta.first_name);
+    fill("second_name", profile.second_name || meta.second_name);
+    fill("phone", profile.phone);
+    fill("city", profile.city || meta.city);
+    fill("area", profile.area || meta.area);
+    if (gate) gate.hidden = true;
+    phaseForm.hidden = false;
+  }).catch(() => {
+    if (gate) gate.textContent = "Account check did not work. Please sign up first, then sign in with the same account.";
+    window.location.replace(accountPath("sign-up", next, role));
+  });
+
   phaseForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     const age = document.getElementById("age");
@@ -250,22 +322,22 @@ if (phaseForm) {
       return;
     }
     if (!phaseForm.checkValidity()) { phaseForm.reportValidity(); return; }
-    const kind = phaseForm.dataset.formKind;
-    if (!configured) { openWhatsApp(kind); return; }
     const submit = phaseForm.querySelector('button[type="submit"]');
     submit.disabled = true;
+    let auth = null;
     try {
-      const supabase = await getClient();
-      const user = await ensureUser(supabase, kind === "client" ? "client" : "staff", true);
-      if (!user) {
-        setStatus("Please tap Send Code, write the email code, then submit again so your details save in your account. WhatsApp is opening as backup.");
-        openWhatsApp(kind);
-        return;
-      }
-      await savePhaseForm(supabase, user, kind);
+      auth = await requireSignedIn();
+      if (!auth) return;
+      await savePhaseForm(auth.supabase, auth.user, kind);
       setStatus("Saved in your account. WhatsApp is opening so our office also receives your message.");
       openWhatsApp(kind);
     } catch (error) {
+      if (!auth) {
+        setStatus("Please sign up first, then sign in with the same account to continue.");
+        window.location.replace(accountPath("sign-up", next, role));
+        return;
+      }
+      // The person is signed in at this point, so WhatsApp backup is allowed.
       setStatus("Account saving did not work. " + error.message + " WhatsApp is opening so our office still receives your details.");
       openWhatsApp(kind);
     } finally { submit.disabled = false; }

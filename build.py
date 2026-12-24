@@ -163,11 +163,10 @@ def phase_two_form(path,title,desc,heading,intro,kind):
     opts="".join(f"<option>{n}</option>" for s,n,d in CATS)
     cities="".join(f"<option>{c}</option>" for c in CITIES)
     account=f"""
-<fieldset><legend>Account details for phase two</legend>
-<p class="form-note">Sign in with an email code so your details save in your account, then WhatsApp also sends your message to our office. No password is collected. You can also open the <a href="../sign-up/">Sign Up page</a> or the <a href="../sign-in/">Sign In page</a> to review the account steps.</p>
+<fieldset><legend>Your signed in account</legend>
+<p class="form-note">You are signed in with your Easy Hiring Pakistan account. Your details save in this account first, then WhatsApp opens as office backup.</p>
 <div class="form-grid">
-<div><label for="email">Email address <span class="required-mark">*</span></label><input id="email" name="email" type="email" autocomplete="email" required><p class="field-help">Tap Send Code and the six digit code will come to this email.</p></div>
-<div><label for="verification_code">Email verification code</label><input id="verification_code" name="verification_code" inputmode="numeric" autocomplete="one-time-code" placeholder="Six digit code from your email"><p class="field-help"><button class="btn alt" type="button" data-send-code>Send Code to My Email</button></p></div>
+<div class="full"><label for="email">Account email address <span class="required-mark">*</span></label><input id="email" name="email" type="email" autocomplete="email" readonly required><p class="field-help">This is the same email address used for your account sign in.</p></div>
 <div><label for="city">City <span class="required-mark">*</span></label><select id="city" name="city" required>{cities}<option>Other city</option></select></div>
 <div><label for="area">Area <span class="required-mark">*</span></label><input id="area" name="area" autocomplete="address-level3" placeholder="For example G 11, DHA, Model Town" required></div>
 </div></fieldset>"""
@@ -188,8 +187,8 @@ def phase_two_form(path,title,desc,heading,intro,kind):
 <div><label for="people">Number of staff needed</label><input id="people" name="people" type="number" min="1" max="20" value="1"></div>
 <div class="full"><label for="message">Requirement details <span class="required-mark">*</span></label><textarea id="message" name="message" rows="5" placeholder="Write duties, patient or home needs, and any special requirement in simple words" required></textarea></div>
 </div></fieldset>"""
-        submit="Send Requirement on WhatsApp"
-        intro_note="This simple form prepares a clear WhatsApp message for our office with your staff category, city, area, timings, salary and duties. You can review the message before sending."
+        submit="Save and Send on WhatsApp"
+        intro_note="Please sign up first, then sign in with the same account to use this form. After sign in, your requirement saves in your account and WhatsApp opens as office backup."
     else:
         fields=f"""
 <fieldset><legend>Personal details</legend><div class="form-grid">
@@ -209,7 +208,7 @@ def phase_two_form(path,title,desc,heading,intro,kind):
 <div class="full"><label for="experience">Experience <span class="required-mark">*</span></label><textarea id="experience" name="experience" rows="5" placeholder="Write your work experience, duties handled and years of experience" required></textarea></div>
 </div></fieldset>
 <fieldset><legend>Documents ready for office checking</legend>
-<p class="form-note">When you submit with your email code, document files upload to private office storage and are never shown publicly. Our office checks them for registration and verification.</p>
+<p class="form-note">When you submit while signed in, document files upload to private office storage and are never shown publicly. Our office checks them for registration and verification.</p>
 <div class="doc-grid">
 <div class="doc-box"><label for="cnic_front">CNIC front side <span class="required-mark">*</span></label><input id="cnic_front" name="cnic_front" type="file" accept="image/*,.pdf" required><p class="file-name" data-file-name="cnic_front">No file selected</p></div>
 <div class="doc-box"><label for="cnic_back">CNIC back side <span class="required-mark">*</span></label><input id="cnic_back" name="cnic_back" type="file" accept="image/*,.pdf" required><p class="file-name" data-file-name="cnic_back">No file selected</p></div>
@@ -218,8 +217,8 @@ def phase_two_form(path,title,desc,heading,intro,kind):
 <div class="doc-box"><label for="police_certificate">Police character certificate, optional</label><input id="police_certificate" name="police_certificate" type="file" accept="image/*,.pdf"><p class="file-name" data-file-name="police_certificate">Optional now, office may request it before verified badge</p></div>
 </div></fieldset>
 <div class="consent"><input id="consent" name="consent" type="checkbox" required><label for="consent">I confirm my details are correct and I allow Easy Hiring Pakistan office to contact me about registration, verification and suitable jobs. My contact details and documents should stay protected and should be shared with a client only with my explicit consent. <span class="required-mark">*</span></label></div>"""
-        submit="Send Registration on WhatsApp"
-        intro_note="This detailed form prepares a clear WhatsApp message for our office. Your age is calculated from date of birth, CNIC and mobile dashes are added automatically, and document files stay on your device until our office guides you."
+        submit="Save and Send on WhatsApp"
+        intro_note="Please sign up first, then sign in with the same account to use this form. After sign in, your registration saves in your account, documents upload privately, and WhatsApp opens as office backup."
     script=r"""
 <script>
 (function(){
@@ -242,9 +241,10 @@ function line(label,id){var v=value(id);return v?label+": "+v:"";}
 })();
 </script>"""
     body=f"""<section><div class="wrap"><h1>{heading}</h1><p>{intro}</p><p class="form-note">{intro_note}</p>
-<form id="phase-two-form" data-form-kind="{kind}" novalidate>
+<div class="auth-status" id="auth-gate" aria-live="polite">Checking your account. Please sign up first, then sign in with the same account to continue.</div>
+<form id="phase-two-form" data-form-kind="{kind}" novalidate hidden>
 {fields}
-<div class="form-actions"><button class="btn" type="submit">{submit}</button><a class="btn alt" href="{WA}">Chat on WhatsApp</a></div><div class="auth-status" id="form-status" tabindex="-1" aria-live="polite" hidden></div>
+<div class="form-actions"><button class="btn" type="submit">{submit}</button></div><div class="auth-status" id="form-status" tabindex="-1" aria-live="polite" hidden></div>
 <p class="field-help">Fields marked with a star are required. Please review the WhatsApp message before sending.</p>
 </form>
 <p>Office address is Office No 5, Sardar Arcade, G 11 Markaz, Islamabad. You can also call or visit our office for registration guidance.</p>
@@ -257,7 +257,7 @@ def account_page(kind):
     signup=kind=="signup"
     cities="".join(f"<option>{c}</option>" for c in CITIES)
     heading="Sign Up" if signup else "Sign In"
-    intro=("Create your Easy Hiring Pakistan account details for review. Choose whether you are a client hiring staff or staff looking for work, then add your name, email, city and area." if signup else "Sign in with your email address and the six digit verification code sent to your email. Choose whether you are a client hiring staff or staff looking for work.")
+    intro=("Create your Easy Hiring Pakistan account first. Choose whether you are a client hiring staff or staff looking for work, then add your name, email, city and area. After sign up, sign in with the same account to continue." if signup else "Sign in with the same email address you used for sign up. We will email a six digit verification code, then take you back to your form.")
     choice_legend="I am signing up as" if signup else "I am signing in as"
     if signup:
         fields=f"""
@@ -286,16 +286,11 @@ def account_page(kind):
 (function(){
 var form=document.getElementById("account-form");
 if(!form)return;
-var next=document.getElementById("account-next");
-var status=document.getElementById("account-status");
-function selectedType(){var checked=form.querySelector('input[name="account_type"]:checked');return checked?checked.value:"client";}
-function updateNext(){
-var staff=selectedType()==="staff";
-next.href=staff?"../apply/":"../hire/";
-next.textContent=staff?"Continue to Apply as Worker":"Continue to Hire Staff";
-}
-form.querySelectorAll('input[name="account_type"]').forEach(function(input){input.addEventListener("change",updateNext);});
-updateNext();
+var params=new URLSearchParams(window.location.search);
+var role=params.get("role");
+if(role==="client"||role==="staff"){var input=form.querySelector('input[name="account_type"][value="'+role+'"]');if(input)input.checked=true;}
+var next=params.get("next");
+form.querySelectorAll('.auth-links a').forEach(function(link){var url=new URL(link.href);if(next)url.searchParams.set("next",next);if(role)url.searchParams.set("role",role);link.href=url.toString();});
 })();
 </script>"""
     body=f"""<section><div class="wrap auth-page"><p class="eyebrow">Easy Hiring Pakistan account</p><h1>{heading}</h1><p>{intro}</p>
@@ -306,9 +301,9 @@ updateNext();
 <label class="account-option"><input type="radio" name="account_type" value="staff"><span><strong>Staff</strong><span>I am looking for work through the office.</span></span></label>
 </div></fieldset>
 {fields}
-<div class="form-actions"><button class="btn" type="submit">{submit}</button><a class="btn alt" id="account-next" href="../hire/">Continue to Hire Staff</a></div>
+<div class="form-actions"><button class="btn" type="submit">{submit}</button></div>
 <div class="auth-status" id="account-status" tabindex="-1" aria-live="polite" hidden></div>
-<div class="auth-links"><span>{switch_text}</span>{switch_link}<a href="../hire/">Hire Staff</a><a href="../apply/">Apply as Worker</a></div>
+<div class="auth-links"><span>{switch_text}</span>{switch_link}</div>
 </form>
 <p>Office address is Office No 5, Sardar Arcade, G 11 Markaz, Islamabad. You can also message our office on WhatsApp for guidance.</p>
 </div></section>{script}<script src="../supabase-config.js"></script><script type="module" src="../supabase-app.js"></script>"""

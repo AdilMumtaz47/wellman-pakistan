@@ -17,8 +17,9 @@
 </head>
 <body>
 <div class="topbar"><div class="wrap"><span>Checked staff and protected contact details</span><span>Islamabad, Rawalpindi, Jhelum, Lahore, Sargodha, Faisalabad, Multan, Abbottabad, Peshawar, Hyderabad Sindh and Karachi</span></div></div><header><div class="wrap bar"><a class="logo-lockup" href="../"><img src="../images/logo.png" alt="Easy Hiring Pakistan logo"><span class="brand">Easy Hiring<small>Pakistan</small></span></a><button class="menu-btn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="site-nav"><span class="menu-lines" aria-hidden="true"><span></span><span></span><span></span></span>Menu</button><nav id="site-nav"><a href="../">Home</a><a href="../how-it-works/">How It Works</a><a href="../verified-badge/"><strong>Verified Badge</strong></a><a href="../worker-profiles/">Staff Profiles</a><a href="../for-employers/">New Jobs</a><a href="../for-job-seekers/">For Job Seekers</a><a href="../blog/">Blog</a><a href="../faq/">FAQ</a><a href="../privacy/">Privacy Policy</a><a href="../sign-up/">Sign Up</a><a href="../sign-in/">Sign In</a><a href="../contact/">Contact</a><a class="nav-cta" href="https://wa.me/923215252052">WhatsApp Office</a></nav></div></header>
-<main><section><div class="wrap"><h1>Hire staff</h1><p>Tell our office what staff you need. We will guide you about suitable checked staff, duties, salary and the next step.</p><p class="form-note">This simple form prepares a clear WhatsApp message for our office with your staff category, city, area, timings, salary and duties. You can review the message before sending.</p>
-<form id="phase-two-form" data-form-kind="client" novalidate>
+<main><section><div class="wrap"><h1>Hire staff</h1><p>Tell our office what staff you need. We will guide you about suitable checked staff, duties, salary and the next step.</p><p class="form-note">Please sign up first, then sign in with the same account to use this form. After sign in, your requirement saves in your account and WhatsApp opens as office backup.</p>
+<div class="auth-status" id="auth-gate" aria-live="polite">Checking your account. Please sign up first, then sign in with the same account to continue.</div>
+<form id="phase-two-form" data-form-kind="client" novalidate hidden>
 
 <fieldset><legend>Your details</legend><div class="form-grid">
 <div><label for="first_name">First name <span class="required-mark">*</span></label><input id="first_name" name="first_name" autocomplete="given-name" required></div>
@@ -26,11 +27,10 @@
 <div class="full"><label for="phone">Mobile or WhatsApp number <span class="required-mark">*</span></label><input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="03xx-xxxxxxx" pattern="03[0-9]{2}-[0-9]{7}" required><p class="field-help">Start with 03. The dash is added automatically.</p></div>
 </div></fieldset>
 
-<fieldset><legend>Account details for phase two</legend>
-<p class="form-note">Sign in with an email code so your details save in your account, then WhatsApp also sends your message to our office. No password is collected. You can also open the <a href="../sign-up/">Sign Up page</a> or the <a href="../sign-in/">Sign In page</a> to review the account steps.</p>
+<fieldset><legend>Your signed in account</legend>
+<p class="form-note">You are signed in with your Easy Hiring Pakistan account. Your details save in this account first, then WhatsApp opens as office backup.</p>
 <div class="form-grid">
-<div><label for="email">Email address <span class="required-mark">*</span></label><input id="email" name="email" type="email" autocomplete="email" required><p class="field-help">Tap Send Code and the six digit code will come to this email.</p></div>
-<div><label for="verification_code">Email verification code</label><input id="verification_code" name="verification_code" inputmode="numeric" autocomplete="one-time-code" placeholder="Six digit code from your email"><p class="field-help"><button class="btn alt" type="button" data-send-code>Send Code to My Email</button></p></div>
+<div class="full"><label for="email">Account email address <span class="required-mark">*</span></label><input id="email" name="email" type="email" autocomplete="email" readonly required><p class="field-help">This is the same email address used for your account sign in.</p></div>
 <div><label for="city">City <span class="required-mark">*</span></label><select id="city" name="city" required><option>Islamabad</option><option>Rawalpindi</option><option>Jhelum</option><option>Lahore</option><option>Sargodha</option><option>Faisalabad</option><option>Multan</option><option>Abbottabad</option><option>Peshawar</option><option>Hyderabad Sindh</option><option>Karachi</option><option>Other city</option></select></div>
 <div><label for="area">Area <span class="required-mark">*</span></label><input id="area" name="area" autocomplete="address-level3" placeholder="For example G 11, DHA, Model Town" required></div>
 </div></fieldset>
@@ -43,7 +43,7 @@
 <div><label for="people">Number of staff needed</label><input id="people" name="people" type="number" min="1" max="20" value="1"></div>
 <div class="full"><label for="message">Requirement details <span class="required-mark">*</span></label><textarea id="message" name="message" rows="5" placeholder="Write duties, patient or home needs, and any special requirement in simple words" required></textarea></div>
 </div></fieldset>
-<div class="form-actions"><button class="btn" type="submit">Send Requirement on WhatsApp</button><a class="btn alt" href="https://wa.me/923215252052">Chat on WhatsApp</a></div><div class="auth-status" id="form-status" tabindex="-1" aria-live="polite" hidden></div>
+<div class="form-actions"><button class="btn" type="submit">Save and Send on WhatsApp</button></div><div class="auth-status" id="form-status" tabindex="-1" aria-live="polite" hidden></div>
 <p class="field-help">Fields marked with a star are required. Please review the WhatsApp message before sending.</p>
 </form>
 <p>Office address is Office No 5, Sardar Arcade, G 11 Markaz, Islamabad. You can also call or visit our office for registration guidance.</p>
