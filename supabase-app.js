@@ -2,20 +2,27 @@ const config = window.EASY_HIRING_SUPABASE || {};
 const configured = Boolean(config.url && config.anonKey && !config.anonKey.includes("REPLACE_WITH"));
 let clientPromise = null;
 
+function loadSelfHostedLib() {
+  // Mobile in app browsers can drop the first library load or serve a
+  // stale cached page without the library tag. Reload the self hosted
+  // library once with a fresh address instead of depending on a CDN.
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = new URL("supabase-lib.js?v=" + Date.now(), import.meta.url).href;
+    script.onload = () => {
+      if (window.supabase && window.supabase.createClient) resolve();
+      else reject(new Error("Failed to fetch sign in library"));
+    };
+    script.onerror = () => reject(new Error("Failed to fetch sign in library"));
+    document.head.appendChild(script);
+  });
+}
 function getClient() {
   if (!configured) return Promise.resolve(null);
   if (!clientPromise) {
-    // The library is self hosted in supabase-lib.js so sign in never
-    // depends on a third party CDN being reachable from the visitor
-    // network. The CDN stays only as a fallback if the local file
-    // failed to load, and a failed load is never cached, so tapping
-    // the button again really retries instead of failing forever.
-    clientPromise = Promise.resolve().then(() => {
-      if (window.supabase && window.supabase.createClient) {
-        return window.supabase.createClient(config.url, config.anonKey);
-      }
-      return import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm")
-        .then(({ createClient }) => createClient(config.url, config.anonKey));
+    clientPromise = Promise.resolve().then(async () => {
+      if (!(window.supabase && window.supabase.createClient)) await loadSelfHostedLib();
+      return window.supabase.createClient(config.url, config.anonKey);
     }).catch((error) => { clientPromise = null; throw error; });
   }
   return clientPromise;
@@ -136,21 +143,61 @@ function accountPath(page, next, role, created) {
   const query = params.toString();
   return "../" + page + "/" + (query ? "?" + query : "");
 }
+function otpMetadata(role) {
+  return {
+    role,
+    first_name: val("first_name") || undefined,
+    second_name: val("second_name") || undefined,
+    full_name: [val("first_name"), val("second_name")].filter(Boolean).join(" ") || undefined,
+    phone: val("phone") || undefined,
+    city: val("city") || undefined,
+    area: val("area") || undefined
+  };
+}
+async function sendOtpDirect(email, role, signup) {
+  // Plain fetch fallback for sending the code. This works even when
+  // the sign in library itself failed to load on a mobile browser.
+  const url = config.url + "/auth/v1/otp?redirect_to=" +
+    encodeURIComponent(window.location.origin + "/sign-in/");
+  let lastError = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 20000) : null;
+      const response = await fetch(url, {
+        method: "POST",
+        headers: {
+          "apikey": config.anonKey,
+          "Authorization": "Bearer " + config.anonKey,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ email, create_user: signup, data: otpMetadata(role) }),
+        signal: controller ? controller.signal : undefined
+      });
+      if (timer) clearTimeout(timer);
+      if (response.ok) return;
+      let detail = {};
+      try { detail = await response.json(); } catch (e) {}
+      const message = detail.msg || detail.message || detail.error_description || detail.error || ("Code request failed " + response.status);
+      const error = new Error(message);
+      error.code = detail.error_code || detail.code;
+      if (response.status < 500) throw error;
+      lastError = error;
+    } catch (error) {
+      if (error && error.code && !isNetworkError(error)) throw error;
+      lastError = error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+  }
+  throw lastError || new Error("Failed to fetch");
+}
 async function sendOtp(supabase, email, role, signup) {
   const request = () => supabase.auth.signInWithOtp({
     email,
     options: {
       shouldCreateUser: signup,
       emailRedirectTo: window.location.origin + "/sign-in/",
-      data: {
-        role,
-        first_name: val("first_name") || undefined,
-        second_name: val("second_name") || undefined,
-        full_name: [val("first_name"), val("second_name")].filter(Boolean).join(" ") || undefined,
-        phone: val("phone") || undefined,
-        city: val("city") || undefined,
-        area: val("area") || undefined
-      }
+      data: otpMetadata(role)
     }
   });
   let result;
@@ -158,14 +205,18 @@ async function sendOtp(supabase, email, role, signup) {
     result = await request();
   } catch (error) {
     if (!isNetworkError(error)) throw error;
-    // One quiet retry covers a brief network drop.
     await new Promise((resolve) => setTimeout(resolve, 1500));
-    result = await request();
+    try { result = await request(); }
+    catch (retryError) {
+      if (!isNetworkError(retryError)) throw retryError;
+      return sendOtpDirect(email, role, signup);
+    }
   }
   if (result.error) {
     if (isNetworkError(result.error)) {
       await new Promise((resolve) => setTimeout(resolve, 1500));
       result = await request();
+      if (result.error && isNetworkError(result.error)) return sendOtpDirect(email, role, signup);
     }
     if (result.error) throw result.error;
   }
@@ -408,7 +459,18 @@ if (accountForm) {
     busy = true;
     submit.disabled = true;
     try {
-      const supabase = await getClient();
+      let supabase = null;
+      try { supabase = await getClient(); }
+      catch (clientError) {
+        if (codeSent) throw clientError;
+        await sendOtpDirect(email, role, signup);
+        codeSent = true;
+        const code = document.getElementById("verification_code");
+        if (code) { code.disabled = false; code.required = true; code.value = ""; code.focus(); }
+        submit.textContent = signup ? "Verify Code and Create Account" : "Verify Code and Sign In";
+        setStatus("Code sent to " + email + ". Write the newest six digit code and tap verify once.");
+        return;
+      }
       if (!codeSent) {
         // Already signed in with this email means no new code is needed.
         const existing = await currentUser(supabase);
@@ -459,7 +521,7 @@ if (accountForm) {
         submit.textContent = "Send a New Code to My Email";
         setStatus("That code has expired or was already used. Tap the button to get a new code, then write the newest code from your email.");
       } else if (isNetworkError(error)) {
-        setStatus("Your browser could not reach our sign in service. Please check your internet connection, turn off any VPN or ad blocker for this site, refresh the page and tap the button again. Trying in Google Chrome also helps.");
+        setStatus("Code could not be sent from this browser. Please open this page in Google Chrome, check your internet connection, turn off any VPN, refresh the page and tap the button again.");
       } else if (!signup && /not found|signups not allowed/i.test(message)) {
         setStatus("This email does not have an account yet. Please sign up first, then sign in with the same account.");
       } else {

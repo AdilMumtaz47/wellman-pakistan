@@ -1,4 +1,4 @@
-import os, json, html, re
+import os, json, html, re, hashlib
 ROOT=os.path.dirname(os.path.abspath(__file__))
 BASE="https://www.easyhiringpakistan.com"
 WA="https://wa.me/923215252052"
@@ -107,6 +107,16 @@ nav a{border-bottom:0}
 @media(max-width:680px){.admin-tools{display:grid}.admin-tools input{max-width:none}.admin-actions{display:grid}.admin-actions select,.admin-actions button,.admin-doc{width:100%}.admin-card{padding:19px}}
 
 """
+_ASSET_VERSION=None
+def asset_version():
+    global _ASSET_VERSION
+    if _ASSET_VERSION is None:
+        h=hashlib.sha256(CSS.encode())
+        for name in ("supabase-config.js","supabase-lib.js","supabase-app.js"):
+            try: h.update(open(os.path.join(ROOT,name),"rb").read())
+            except OSError: pass
+        _ASSET_VERSION=h.hexdigest()[:12]
+    return _ASSET_VERSION
 def page(path,title,desc,body,schema=None,crumb=None,og_image=None,breadcrumbs=None,noindex=False):
     url=BASE+("/" if path=="index.html" else "/"+path.replace("index.html",""))
     depth=path.count("/")
@@ -137,7 +147,7 @@ def page(path,title,desc,body,schema=None,crumb=None,og_image=None,breadcrumbs=N
 <meta property="og:type" content="{"article" if og_image else "website"}">
 <meta property="og:url" content="{url}">
 <meta property="og:image" content="{og_image or BASE+'/images/logo.png'}">
-<link rel="stylesheet" href="{rel}styles.css">
+<link rel="stylesheet" href="{rel}styles.css?v={asset_version()}">
 <script type="application/ld+json">{json.dumps(schemas)}</script>
 </head>
 <body>
@@ -146,7 +156,7 @@ def page(path,title,desc,body,schema=None,crumb=None,og_image=None,breadcrumbs=N
 <footer><div class="wrap"><div class="footer-grid"><div><div class="footer-brand"><img src="{rel}images/logo.png" alt="Easy Hiring Pakistan logo"><div><strong>Easy Hiring</strong><span>Pakistan</span></div></div><p>Trusted staff hiring and jobs service. Both sides talk to our office first, so contact details stay protected and introductions stay safe.</p><p>Office No 5, Sardar Arcade, G-11 Markaz, Islamabad</p><div class="footer-contact"><a href="{WA}">WhatsApp our office</a><a href="mailto:{EMAIL}">{EMAIL}</a></div><div class="footer-dept"><h3>Department emails</h3><a href="mailto:ceo@easyhiringpakistan.com">ceo@easyhiringpakistan.com</a><a href="mailto:hr@easyhiringpakistan.com">hr@easyhiringpakistan.com</a><a href="mailto:accounts@easyhiringpakistan.com">accounts@easyhiringpakistan.com</a><a href="mailto:team@easyhiringpakistan.com">team@easyhiringpakistan.com</a><a href="mailto:legal@easyhiringpakistan.com">legal@easyhiringpakistan.com</a><a href="mailto:media@easyhiringpakistan.com">media@easyhiringpakistan.com</a><a href="mailto:e-support@easyhiringpakistan.com">e-support@easyhiringpakistan.com</a></div></div><div class="footer-col"><h3>Services</h3>{foot_cats}</div><div class="footer-col"><h3>Cities</h3>{foot_cities}</div><div class="footer-col"><h3>Company</h3><div><a href="{rel}about/">About</a></div><div><a href="{rel}how-it-works/">How It Works</a></div><div><a href="{rel}verified-badge/">Verified Staff Badge</a></div><div><a href="{rel}safety-verification/">Safety and Verification</a></div><div><a href="{rel}worker-profiles/">Staff Profiles</a></div><div><a href="{rel}apply/">Apply as Worker</a></div><div><a href="{rel}hire/">Hire Staff</a></div><div><a href="{rel}sign-up/">Sign Up</a></div><div><a href="{rel}sign-in/">Sign In</a></div><div><a href="{rel}blog/">Blog</a></div><div><a href="{rel}faq/">FAQ</a></div><div><a href="{rel}privacy/">Privacy Policy</a></div><div><a href="{rel}web-designing/">Web Designing</a></div><div><a href="{rel}contact/">Contact</a></div><div><a href="{rel}terms/">Terms</a></div></div></div><div class="footer-bottom"><span>Website designed by <a href="https://www.fiverr.com/adil_malik_786">Adil Malik</a></span><span>Easy Hiring Pakistan. Checked introductions through our office.</span><span>Protected profiles. Clear duties. Fair commission.</span></div></div></footer>
 <a class="float" href="{WA}">WhatsApp Us</a>
 <script>document.querySelector(".menu-btn").addEventListener("click",function(){{var nav=document.getElementById("site-nav");var open=nav.classList.toggle("open");this.setAttribute("aria-expanded",open);this.setAttribute("aria-label",open?"Close menu":"Open menu");}});</script>
-<script src="{rel}supabase-config.js"></script><script src="{rel}supabase-lib.js"></script><script type="module" src="{rel}supabase-app.js"></script>
+<script src="{rel}supabase-config.js?v={asset_version()}"></script><script src="{rel}supabase-lib.js?v={asset_version()}"></script><script type="module" src="{rel}supabase-app.js?v={asset_version()}"></script>
 </body>
 </html>"""
     head,sep,rest=doc.partition("</head>")
