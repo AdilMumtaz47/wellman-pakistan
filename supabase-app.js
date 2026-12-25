@@ -1205,7 +1205,7 @@ if (adminDashboard) {
     for (const doc of docs) docResults.push(await fetchDocImage(doc));
     const logo = await fetchLogoImage();
     const badgeWanted = kind === "staff" && ["approved", "placed"].includes(row.status);
-    const badge = badgeWanted ? await fetchLogoImage(row.verified_badge ? "approved-verified-badge.png" : "approved-profile-badge.png", 400) : null;
+    const badge = badgeWanted ? await fetchLogoImage(row.verified_badge ? "approved-verified-badge.png" : "approved-profile-badge.png?v=20261225b", 400) : null;
     const docNote = (result) => result.image
       ? "Included on its own page in this PDF"
       : result.reason === "pdf" ? "Stored as a PDF file, open it from the admin dashboard"
@@ -1697,7 +1697,7 @@ if (accountDashboard) {
   // Verified badge has not been added yet.
   function approvalStamp(row) {
     const verified = Boolean(row.verified_badge);
-    const file = verified ? "images/approved-verified-badge.png" : "images/approved-profile-badge.png";
+    const file = verified ? "images/approved-verified-badge.png" : "images/approved-profile-badge.png?v=20261225b";
     const label = verified ? "Approved, Verified Badge stamp" : "Approved profile stamp";
     return '<span class="approval-stamp ' + (verified ? "verified" : "approved") + '" role="img" aria-label="' + label + '">' +
       '<img src="' + assetPrefix() + file + '" alt="" width="640" height="640" loading="lazy"></span>';
