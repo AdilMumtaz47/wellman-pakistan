@@ -131,6 +131,39 @@ button[aria-busy="true"]::after{content:"";display:inline-block;width:16px;heigh
 .category-staff{margin-top:34px}.category-staff .grid,.staff-results-grid{margin-top:18px}
 @media(max-width:900px){.staff-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:680px){.staff-filters{padding:17px;border-radius:19px}.staff-filter-grid{grid-template-columns:1fr}.staff-filter-grid select{font-size:16px;min-height:54px}.staff-filter-actions{display:grid}.staff-filter-actions .btn{width:100%;min-height:54px}.staff-filter-count{text-align:center}}
+/* Smaller reading fonts Dec 25, homepage hero stays as designed */
+body{font-size:15.5px;line-height:1.65}
+main h1{font-size:clamp(30px,4vw,42px);line-height:1.15;letter-spacing:-1px}
+.section-head h2,main h2{font-size:clamp(24px,3vw,34px);line-height:1.2;letter-spacing:-.7px}
+main h3,.card h3{font-size:18px;line-height:1.35}
+.section-head p,main>section>.wrap>p:first-of-type,.cta p,.verify-copy p{font-size:15.5px;line-height:1.65}
+.card p,.step p,.steps.light .step p,.article-body{font-size:15px;line-height:1.65}
+.urdu{font-size:16.5px;line-height:1.9}
+.article-body h3{font-size:19px}
+.auth-page h1{font-size:clamp(28px,3.5vw,36px)}
+.faq-page h1{font-size:clamp(27px,3.5vw,35px)}
+.faq-page h2{font-size:clamp(19px,2.2vw,23px)}
+.web-designing-page h1{font-size:clamp(27px,3.5vw,35px)}
+.web-designing-page h2,.web-designing-section h2{font-size:clamp(22px,2.6vw,28px)}
+.admin-card h3{font-size:19px}.admin-stat strong{font-size:27px}.staff-filters h2{font-size:21px}
+.btn{font-size:15px}
+.hero h1{font-size:clamp(40px,6vw,68px)}
+.hero .lead{font-size:19px}
+@media(max-width:680px){
+body{font-size:15px}
+main h1{font-size:29px}
+.section-head h2,main h2{font-size:24px}
+main h3,.card h3{font-size:17px}
+.section-head p,main>section>.wrap>p:first-of-type,.cta p,.verify-copy p{font-size:15px}
+.urdu{font-size:16px}
+.auth-page h1{font-size:27px}
+.faq-page h1{font-size:26px}.faq-page h2{font-size:19px}
+.web-designing-page h1{font-size:26px}.web-designing-page h2,.web-designing-section h2{font-size:22px}
+.hero h1{font-size:42px}
+.hero .lead{font-size:17px}
+input,select,textarea{font-size:16px}
+}
+@media(max-width:380px){.hero h1{font-size:38px}}
 """
 _ASSET_VERSION=None
 def asset_version():
