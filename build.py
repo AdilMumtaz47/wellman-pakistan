@@ -114,6 +114,8 @@ button[aria-busy="true"]::after{content:"";display:inline-block;width:16px;heigh
 @keyframes ehspin{to{transform:rotate(360deg)}}
 #account-status{scroll-margin-top:120px}
 @media(max-width:680px){button[aria-busy="true"]{width:100%}}
+/* Deep mobile form audit Dec 25 */
+@media(max-width:680px){html,body{overflow-x:hidden}main>section:first-child{padding-top:38px}form{max-width:100%;margin:22px 0;padding:22px 16px;border-radius:22px}input,select,textarea{font-size:16px;min-height:52px;padding:13px 14px}textarea{min-height:118px}label{margin-top:18px;line-height:1.45}fieldset{min-width:0;padding:6px 14px 18px;border-radius:18px}legend{max-width:100%;line-height:1.35}.doc-box{min-width:0;padding:15px}.doc-box input[type=file]{font-size:15px;padding:9px;overflow:hidden}.doc-box input[type=file]::file-selector-button{min-height:44px;margin-right:10px;padding:10px 14px;border:0;border-radius:999px;background:#e0f2fe;color:#075985;font:inherit;font-weight:900}.file-name{line-height:1.5}.consent{padding:16px;gap:12px}.consent input[type=checkbox]{width:24px;height:24px;min-height:24px;flex:0 0 24px;margin-top:2px}.form-actions{display:grid;grid-template-columns:1fr;width:100%}.form-actions .btn,.form-actions button{width:100%;min-height:54px;text-align:center;white-space:normal;line-height:1.35}.auth-links{display:grid;gap:12px}.auth-links a{min-height:44px;display:flex;align-items:center}.account-option{padding:16px}.account-option input[type=radio]{width:22px;height:22px;min-height:22px;flex:0 0 22px}.auth-status,.form-note{padding:16px;overflow-wrap:anywhere}}
 """
 _ASSET_VERSION=None
 def asset_version():
