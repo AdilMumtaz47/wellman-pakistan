@@ -189,7 +189,7 @@ def page(path,title,desc,body,schema=None,crumb=None,og_image=None,breadcrumbs=N
     if breadcrumbs:
         schemas.append({"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":i+1,"name":n,"item":BASE+u} for i,(n,u) in enumerate(breadcrumbs)]})
     elif crumb: schemas.append({"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":BASE+"/"},{"@type":"ListItem","position":2,"name":crumb,"item":url}]})
-    nav=[("Home",""),("How It Works","how-it-works/"),("Verified Badge","verified-badge/"),("Staff Profiles","worker-profiles/"),("New Jobs","for-employers/"),("Hired","hired/"),("Services","services/"),("Blog","blog/"),("FAQ","faq/"),("Contact","contact/")]
+    nav=[("Home",""),("How It Works","how-it-works/"),("Verified Badge","verified-badge/"),("Services","services/"),("Staff Profiles","worker-profiles/"),("New Jobs","for-employers/"),("Hired","hired/"),("Blog","blog/"),("FAQ","faq/"),("Contact","contact/")]
     navhtml="".join(f'<a href="{rel}{u}">{n}</a>' for n,u in nav)
     foot_cats="".join(f'<div><a href="{rel}categories/{s}/">{n}</a></div>' for s,n,d in CATS)
     foot_cities="".join(f'<div><a href="{rel}cities/{slug(c)}/">{c}</a></div>' for c in CITIES)
