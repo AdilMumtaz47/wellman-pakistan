@@ -130,7 +130,7 @@ async function saveProfile(supabase, user, role, forceRole) {
 }
 function safeNext() {
   const next = new URLSearchParams(window.location.search).get("next");
-  return next === "hire" || next === "apply" || next === "admin" || next === "account" || next === "worker-profiles" || /^categories\/[a-z-]+$/.test(next || "") ? next : "";
+  return next === "hire" || next === "apply" || next === "admin" || next === "account" || next === "worker-profiles" || next === "for-employers" || /^categories\/[a-z-]+$/.test(next || "") ? next : "";
 }
 function formPath(kindOrRole) {
   return kindOrRole === "staff" || kindOrRole === "apply" ? "../apply/" : "../hire/";
@@ -303,11 +303,14 @@ async function savePhaseForm(supabase, user, kind, editId, existingDocs) {
       description: [val("message"), "Client name: " + (val("first_name") + " " + val("second_name")).trim(),
         "Area: " + val("area"), "Timings: " + val("timings"),
         "Duty type: " + val("duty_type"), "Offered salary: " + val("salary"),
+        "Preferred age: " + (val("preferred_age") || "Any age"),
         "Start date: " + (val("start_date") || "Not given"),
         "Mobile: " + val("phone"), "Email: " + val("email")].join("\n"),
       city: val("city"),
       area: val("area"),
       staff_count: numberOrNull(val("people")) || 1,
+      preferred_age_min: val("preferred_age") ? Number(val("preferred_age").split("-")[0]) : null,
+      preferred_age_max: val("preferred_age") && val("preferred_age").split("-")[1] ? Number(val("preferred_age").split("-")[1]) : null,
       salary_min: numberOrNull(val("salary")),
       salary_max: numberOrNull(val("salary")),
       offered_salary: val("salary"),
@@ -628,7 +631,8 @@ if (phaseForm) {
           set("timings", row.timings || packed(row.description, "Timings"));
           set("salary", row.offered_salary || row.salary_min || packed(row.description, "Offered salary"));
           set("start_date", row.start_date || packed(row.description, "Start date"));
-          set("people", row.staff_count); set("city", row.city); set("area", row.area || packed(row.description, "Area"));
+          set("people", row.staff_count);
+          set("preferred_age", row.preferred_age_min ? String(row.preferred_age_min) + "-" + (row.preferred_age_max || "") : (packed(row.description, "Preferred age") === "Any age" ? "" : packed(row.description, "Preferred age"))); set("city", row.city); set("area", row.area || packed(row.description, "Area"));
           set("phone", row.phone || packed(row.description, "Mobile"));
           set("message", String(row.description || "").split(/\n(Client name|Area):/)[0]);
         } else {
@@ -824,6 +828,7 @@ if (adminDashboard) {
   const DOC_LABELS = { cnic_front: "CNIC front", cnic_back: "CNIC back", photo: "Photo", electricity_bill: "Electricity bill", driving_licence: "Driving licence", police_certificate: "Police character certificate" };
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const label = (k) => k.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  const statusLabel = (st) => st === "placed" ? "Hired" : label(st);
   const show = (v) => {
     if (v == null || v === "") return "";
     if (typeof v === "object") return JSON.stringify(v);
@@ -874,20 +879,20 @@ if (adminDashboard) {
   }
   function card(row, kind, index) {
     const status = row.status || (kind === "client" ? "open" : "pending");
-    const options = [...new Set([status, ...(STATUSES[kind] || STATUSES.staff)])].map((s) => '<option value="' + esc(s) + '"' + (s === status ? " selected" : "") + ">" + esc(label(s)) + "</option>").join("");
+    const options = [...new Set([status, ...(STATUSES[kind] || STATUSES.staff)])].map((s) => '<option value="' + esc(s) + '"' + (s === status ? " selected" : "") + ">" + esc(statusLabel(s)) + "</option>").join("");
     const when = row.created_at ? new Date(row.created_at).toLocaleString() : "";
     const adminBadgeClass = kind === "staff" && status === "approved" ? (row.verified_badge ? " verified" : " approved-unverified") : "";
     const docs = docPaths(row);
     const docButtons = docs.map((d, i) => '<button type="button" class="admin-doc" data-doc="' + index + ":" + i + '">Open ' + esc(d.name) + "</button>").join("");
-    return '<article class="admin-card"><div class="admin-card-head"><div><h3>' + esc(titleFor(row, kind)) + '</h3><p class="admin-meta">' + esc([row.role_needed || row.role_applied, row.city, when].filter(Boolean).join(" | ")) + '</p></div><span class="admin-badge' + adminBadgeClass + '">' + esc(label(status)) + '</span></div>' +
+    return '<article class="admin-card"><div class="admin-card-head"><div><h3>' + esc(titleFor(row, kind)) + '</h3><p class="admin-meta">' + esc([row.role_needed || row.role_applied, row.city, when].filter(Boolean).join(" | ")) + '</p></div><span class="admin-badge' + adminBadgeClass + '">' + esc(statusLabel(status)) + '</span></div>' +
       '<div class="admin-fields">' + fieldsFor(row, kind).map(([k, v]) => '<div class="admin-field"><strong>' + esc(k) + "</strong><span>" + esc(v) + "</span></div>").join("") + "</div>" +
       '<div class="admin-actions"><label>Status <select data-status="' + kind + ":" + index + '">' + options + '</select></label>' +
       (kind === "staff" ? '<label class="admin-verified"><input type="checkbox" data-verified="staff:' + index + '"' + (row.verified_badge ? " checked" : "") + '> Green Verified badge on main display</label>' : "") +
       '<button type="button" data-save="' + kind + ":" + index + '">' + (kind === "staff" ? "Save status and badge" : "Save status") + "</button>" +
       '<button type="button" data-pdf="' + kind + ":" + index + '">Download full PDF record</button>' + docButtons +
       (kind === "staff"
-        ? '<p class="admin-save-help"><strong>How to use Save status and badge.</strong> Choose the status first. Tick the green Verified badge box only when verification is complete. Then press Save status and badge. Approved profiles show on the main display. With the box ticked the public badge is green. Without the tick the public badge is yellow and says Approved profile. Nothing changes until you press save.</p>'
-        : '<p class="admin-save-help"><strong>How to use Save status.</strong> Choose the status first, then press Save status. Open and other active statuses show this job on the New Jobs display with client name and contact details hidden. Placed or Closed hides the job from the display. Nothing changes until you press save.</p>') +
+        ? '<p class="admin-save-help"><strong>How to use Save status and badge.</strong> Choose the status first. Tick the green Verified badge box only when verification is complete. Then press Save status and badge. Approved profiles show on the main display. Hired profiles show on the Hired page. With the box ticked the public badge is green. Without the tick the public badge is yellow and says Approved profile. Nothing changes until you press save.</p>'
+        : '<p class="admin-save-help"><strong>How to use Save status.</strong> Choose the status first, then press Save status. Open and other active statuses show this job on the New Jobs display with client name and contact details hidden. Hired or Closed hides the job from the display. Nothing changes until you press save.</p>') +
       "</div></article>";
   }
   function render() {
@@ -1113,9 +1118,9 @@ if (adminDashboard) {
     logoOp(M, H - 84, 68);
     text(M + 80, H - 46, 20, "Easy Hiring Pakistan", true, "1 1 1");
     text(M + 80, H - 68, 12, kind === "client" ? "Client Requirement Record" : "Staff Application Record", false, "0.75 0.88 1");
-    text(W - 210, H - 46, 11, "Status: " + label(row.status || (kind === "client" ? "open" : "pending")), true, "1 1 1");
+    text(W - 210, H - 46, 11, "Status: " + statusLabel(row.status || (kind === "client" ? "open" : "pending")), true, "1 1 1");
     text(W - 210, H - 68, 10, kind === "staff"
-      ? (row.status === "approved" ? (row.verified_badge ? "Green Verified Staff" : "Yellow Approved profile") : "Not on main display")
+      ? (row.status === "approved" ? (row.verified_badge ? "Green Verified Staff" : "Yellow Approved profile") : row.status === "placed" ? "Shown on Hired page" : "Not on main display")
       : (["placed", "closed"].includes(row.status) ? "Hidden from New Jobs" : "Shown on New Jobs"), false, "0.75 0.88 1");
     y = H - 132;
     wrapText(titleFor(row, kind), 42).forEach((line) => { ensure(28); text(M, y, 19, line, true, "0.03 0.18 0.30"); y -= 24; });
@@ -1297,8 +1302,8 @@ if (adminDashboard) {
         if (!result.data || !result.data.length) throw new Error("Status could not be saved for this record.");
         row.status = value;
         if (kind === "staff" && !badgeNote) row.verified_badge = verified;
-        statusEl.textContent = "Status saved as " + label(value) + "." +
-          (kind === "staff" && value === "approved" ? (verified ? " This profile now shows on the main display with the green Verified Staff badge." : " This profile now shows on the main display with the yellow Approved profile badge.") : "") +
+        statusEl.textContent = "Status saved as " + statusLabel(value) + "." +
+          (kind === "staff" && value === "approved" ? (verified ? " This profile now shows on the main display with the green Verified Staff badge." : " This profile now shows on the main display with the yellow Approved profile badge.") : kind === "staff" && value === "placed" ? " This profile now shows on the Hired page with safe public details only." : "") +
           (kind === "client" ? (["placed", "closed"].includes(value) ? " This job is now hidden from the New Jobs display." : " This job shows on the New Jobs display with client name and contact details hidden.") : "") +
           badgeNote;
         render();
@@ -1355,6 +1360,7 @@ if (accountDashboard) {
   const statusEl = document.getElementById("account-dashboard-status");
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const label = (k) => k.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  const statusLabel = (st) => st === "placed" ? "Hired" : label(st);
   function card(row, kind) {
     const skip = new Set(["id", "client_id", "applicant_id", "requirement_id", "documents", "document_path", "status", "created_at", "updated_at", "cnic", "date_of_birth", "guarantor_phone", "location_latitude", "location_longitude", "location_accuracy", "location_captured_at"]);
     const fields = Object.entries(row).filter(([k, v]) => !skip.has(k) && v != null && v !== "")
@@ -1364,11 +1370,11 @@ if (accountDashboard) {
       .map(([k, v]) => '<div class="admin-field"><strong>' + esc(label(k)) + "</strong><span>" + esc(typeof v === "object" ? JSON.stringify(v) : v) + "</span></div>").join("");
     const statusNote = kind === "client"
       ? (["placed", "closed"].includes(row.status) ? "This job is hidden from the New Jobs display." : "This job shows on the New Jobs display with your name and contact details hidden.")
-      : (row.status === "approved" ? (row.verified_badge ? "Your profile shows on the main display with the green Verified Staff badge." : "Your profile shows on the main display with the yellow Approved profile badge.") : "Our office will review your application and update the status here.");
+      : (row.status === "approved" ? (row.verified_badge ? "Your profile shows on the main display with the green Verified Staff badge." : "Your profile shows on the main display with the yellow Approved profile badge.") : row.status === "placed" ? "Congratulations. Your profile now shows on the Hired page with safe public details only." : "Our office will review your application and update the status here.");
     const title = row.title || row.role_needed || row.role_applied || (kind === "client" ? "Staff requirement" : "Job application");
     const when = row.created_at ? new Date(row.created_at).toLocaleString() : "";
     const edit = kind === "client" ? "../hire/?edit=" + encodeURIComponent(row.id) : "../apply/?edit=" + encodeURIComponent(row.id);
-    return '<article class="admin-card"><div class="admin-card-head"><div><h3>' + esc(title) + '</h3><p class="admin-meta">Submitted ' + esc(when) + '</p></div><span class="admin-badge">' + esc(label(row.status || (kind === "client" ? "open" : "pending"))) + '</span></div><p class="admin-note">' + esc(statusNote) + '</p><div class="admin-fields">' + fields + '</div><div class="admin-actions"><a class="admin-doc" href="' + edit + '">Edit and resubmit</a></div></article>';
+    return '<article class="admin-card"><div class="admin-card-head"><div><h3>' + esc(title) + '</h3><p class="admin-meta">Submitted ' + esc(when) + '</p></div><span class="admin-badge">' + esc(statusLabel(row.status || (kind === "client" ? "open" : "pending"))) + '</span></div><p class="admin-note">' + esc(statusNote) + '</p><div class="admin-fields">' + fields + '</div><div class="admin-actions"><a class="admin-doc" href="' + edit + '">Edit and resubmit</a></div></article>';
   }
   (async () => {
     try {
@@ -1407,7 +1413,8 @@ if (accountDashboard) {
   const grid = document.getElementById("public-staff-grid");
   const categoryBox = document.querySelector("[data-staff-category]");
   const categoryGrid = document.getElementById("category-staff-grid");
-  if ((!track && !grid && !categoryGrid) || !configured) return;
+  const hiredGrid = document.getElementById("hired-grid");
+  if ((!track && !grid && !categoryGrid && !hiredGrid) || !configured) return;
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const norm = (v) => String(v || "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
   const aliases = {
@@ -1444,17 +1451,22 @@ if (accountDashboard) {
       .replace(/\s{2,}/g, " ").trim().slice(0, 280);
   }
   let clientIdentity = { name: "", city: "" };
-  function card(row, dup) {
-    const name = row.full_name || "Approved staff profile";
+  function card(row, dup, hired) {
+    const name = row.full_name || (hired ? "Hired staff profile" : "Approved staff profile");
     const role = row.role_applied || "Staff";
-    const badge = row.verified_badge ? '<span class="badge verified">&#10003; Verified Staff</span>' : '<span class="badge approved">Approved profile</span>';
+    const badge = hired
+      ? '<span class="badge hired">&#10003; Hired</span>' + (row.verified_badge ? ' <span class="badge verified">&#10003; Verified Staff</span>' : "")
+      : row.verified_badge ? '<span class="badge verified">&#10003; Verified Staff</span>' : '<span class="badge approved">Approved profile</span>';
     const salary = Number(String(row.expected_salary || "").replace(/[^0-9.]/g, ""));
     const lines = [["Role", role], ["City", row.city], ["Age", row.age], ["Qualifications", row.qualifications], ["Experience", cleanExperience(row.experience)], ["Expected salary", salary ? "Rs " + salary.toLocaleString("en-PK") : ""]]
       .filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== "");
     const waText = encodeURIComponent("Assalamualaikum\nI am " + (clientIdentity.name || "........") + " From " + (clientIdentity.city || "........") + "\nI want to Hire the " + role + " profile " + name + " from Easy Hiring Pakistan. Please contact me back to initiate the hiring process of the said Staff.");
+    const footer = hired
+      ? '<p>Hired through Easy Hiring Pakistan. Contact details stay protected.</p>'
+      : '<p>Contact details stay protected. Select this profile and our office will guide the next step.</p><p><a class="btn" href="https://wa.me/923215252052?text=' + waText + '"' + (dup ? ' tabindex="-1"' : "") + '>Select This Profile on WhatsApp</a></p>';
     return '<article class="card job-card public-staff-card' + (dup ? " dup" : "") + '"' + (dup ? ' aria-hidden="true"' : "") + '>' + badge + "<h3>" + esc(name) + "</h3><p>" +
       lines.map(([k, v]) => "<strong>" + esc(k) + "</strong> " + esc(v)).join("<br>") +
-      '</p><p>Contact details stay protected. Select this profile and our office will guide the next step.</p><p><a class="btn" href="https://wa.me/923215252052?text=' + waText + '"' + (dup ? ' tabindex="-1"' : "") + '>Select This Profile on WhatsApp</a></p></article>';
+      "</p>" + footer + "</article>";
   }
   function emptyCard(title, text) {
     return '<div class="card"><span class="badge approved">No matching profile yet</span><h3>' + esc(title) + '</h3><p>' + esc(text) + '</p><p><a class="btn" href="https://wa.me/923215252052?text=' + encodeURIComponent("Assalamualaikum, I am looking for staff through Easy Hiring Pakistan. Please guide me about available approved profiles.") + '">Ask Our Office on WhatsApp</a></p></div>';
@@ -1499,6 +1511,25 @@ if (accountDashboard) {
     }
   }
   const url = config.url + "/rest/v1/public_staff_profiles?select=id,full_name,role_applied,city,age,qualifications,experience,expected_salary,verified_badge,created_at&order=created_at.desc&limit=100";
+  if (hiredGrid) {
+    const hiredUrl = config.url + "/rest/v1/public_hired_profiles?select=id,full_name,role_applied,city,age,qualifications,experience,verified_badge,created_at&order=created_at.desc&limit=100";
+    fetch(hiredUrl, { headers: { apikey: config.anonKey, Authorization: "Bearer " + config.anonKey } })
+      .then((res) => (res.ok ? res.json() : []))
+      .then((rows) => {
+        rows = Array.isArray(rows) ? rows : [];
+        const note = document.getElementById("hired-note");
+        if (rows.length) {
+          hiredGrid.innerHTML = rows.map((r) => card(r, false, true)).join("");
+          if (note) note.textContent = rows.length + (rows.length === 1 ? " hired profile is" : " hired profiles are") + " shown here with safe public details only. Phone numbers, CNIC details, home addresses and documents stay protected.";
+        } else {
+          hiredGrid.innerHTML = '<div class="card"><span class="badge hired">Hired staff</span><h3>No hired profile is shown yet</h3><p>When our office marks a staff profile as Hired, it will appear here automatically with safe public details only.</p><p><a class="btn" href="../apply/">Apply as Worker</a> <a class="btn alt" href="../hire/">Hire Staff</a></p></div>';
+          if (note) note.textContent = "Hired profiles appear here automatically when our office marks staff as Hired. Safe public details only are shown.";
+        }
+      })
+      .catch(() => {
+        hiredGrid.innerHTML = '<div class="card"><span class="badge hired">Hired staff</span><h3>Hired profiles could not load</h3><p>Please refresh this page or ask our office on WhatsApp.</p></div>';
+      });
+  }
   clientAccess().then((access) => {
     if (!access.allowed) {
       if (grid) {
@@ -1578,15 +1609,16 @@ if (accountDashboard) {
 // cards already on the page stay as they are.
 (function publicJobDisplay() {
   const track = document.getElementById("home-jobs-track");
-  const grid = document.getElementById("public-jobs-track");
+  const grid = document.getElementById("public-jobs-grid");
   if ((!track && !grid) || !configured) return;
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   function cleanDetails(text) {
     return String(text || "")
       .split(/\n+/)
       .map((line) => line.trim())
-      .filter((line) => line && !/^(client name|area|timings|duty type|offered salary|start date|mobile|phone|email)\s*:/i.test(line))
+      .filter((line) => line && !/^(client name|area|timings|duty type|offered salary|preferred age|start date|mobile|phone|email)\s*:/i.test(line))
       .join(" ")
+      .replace(/\b(client name|mobile|phone|email)\s*:\s*[^.\n]*/gi, "")
       .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "")
       .replace(/\b\d{5}-\d{7}-\d\b/g, "")
       .replace(/\+?\d[\d\s-]{8,}\d/g, "")
@@ -1609,6 +1641,7 @@ if (accountDashboard) {
       ["Duty type", row.duty_type || row.employment_type],
       ["Timings", row.timings],
       ["Offered salary", salaryText(row)],
+      ["Preferred age", row.preferred_age_min ? row.preferred_age_min + (row.preferred_age_max ? " to " + row.preferred_age_max : " and above") + " years" : ""],
       ["Staff needed", row.staff_count],
       ["Start date", row.start_date ? String(row.start_date).slice(0, 10) : ""]
     ].filter(([, v]) => v != null && v !== "");
@@ -1621,21 +1654,129 @@ if (accountDashboard) {
       "<p>Client name and contact details stay hidden. Ask our office about this job and we will guide the next step.</p>" +
       '<p><a class="btn" href="https://wa.me/923215252052?text=' + waText + '"' + (dup ? ' tabindex="-1"' : "") + ">Ask About This Job on WhatsApp</a></p></article>";
   }
-  const url = config.url + "/rest/v1/public_job_listings?select=id,title,role_needed,city,area,staff_count,offered_salary,salary_min,duty_type,employment_type,timings,start_date,description,status,created_at&order=created_at.desc&limit=24";
-  fetch(url, { headers: { apikey: config.anonKey, Authorization: "Bearer " + config.anonKey } })
-    .then((res) => (res.ok ? res.json() : []))
-    .then((rows) => {
-      if (!Array.isArray(rows) || !rows.length) return;
-      if (track) {
+  const norm = (v) => String(v || "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
+  const aliases = {
+    "nursing": ["nursing staff", "nurse", "nursing"],
+    "patient-attendant": ["patient attendants", "patient attendant", "attendant"],
+    "elder-care": ["elder care", "elderly care"],
+    "maid": ["house maids", "house maid", "maid", "housemaid"],
+    "babysitter": ["babysitter and nannies", "babysitter and nanny", "babysitter", "nanny", "nannies"],
+    "cook": ["chef and cook", "chef", "cook", "house cook"],
+    "batman": ["batman and helper", "batman", "helper"],
+    "driver": ["driver"],
+    "security-guards": ["security guards", "security guard", "watchman"],
+    "office-staff": ["office staff", "receptionist", "data entry operator", "office boy", "sweeper", "graphic designer"]
+  };
+  function categoryMatches(row, slug) {
+    if (!slug) return true;
+    const role = norm(row.role_needed);
+    return (aliases[slug] || []).some((x) => role === norm(x) || role.includes(norm(x)));
+  }
+  function salaryMatches(row, range) {
+    if (!range) return true;
+    const n = Number(row.salary_min) || Number(String(row.offered_salary || "").replace(/[^0-9.]/g, ""));
+    if (!Number.isFinite(n) || n <= 0) return false;
+    const parts = range.split("-");
+    const min = Number(parts[0] || 0);
+    const max = parts[1] ? Number(parts[1]) : Infinity;
+    return n >= min && n <= max;
+  }
+  function ageMatches(row, range) {
+    if (!range) return true;
+    // No age preference from the client means every age group matches.
+    if (!row.preferred_age_min) return true;
+    const parts = range.split("-");
+    const min = Number(parts[0] || 0);
+    const max = parts[1] ? Number(parts[1]) : Infinity;
+    const jobMin = Number(row.preferred_age_min);
+    const jobMax = row.preferred_age_max ? Number(row.preferred_age_max) : Infinity;
+    return min <= jobMax && jobMin <= max;
+  }
+  function emptyCard(title, text) {
+    return '<div class="card"><span class="badge approved">No matching job yet</span><h3>' + esc(title) + '</h3><p>' + esc(text) + '</p><p><a class="btn" href="https://wa.me/923215252052?text=' + encodeURIComponent("Assalamualaikum, I am looking for work through Easy Hiring Pakistan. Please guide me about open jobs.") + '">Ask Our Office on WhatsApp</a></p></div>';
+  }
+  function signUpPrompt(role) {
+    const title = role === "client" ? "Staff sign in is needed for job filters" : "Sign up as staff to filter jobs";
+    const text = role === "client"
+      ? "You are signed in with a client account. New Jobs filters are for staff, so please sign in with a staff account to search open jobs by category, salary, age group and city."
+      : "New Jobs filters are for signed in staff. Please sign up first as staff, then sign in with the same account to search open jobs by category, salary, age group and city.";
+    return '<div class="card"><span class="badge approved">Staff account needed</span><h3>' + esc(title) + '</h3><p>' + esc(text) + '</p><p><a class="btn" href="../sign-up/?next=for-employers&role=staff">Sign Up as Staff</a> <a class="btn alt" href="../sign-in/?next=for-employers&role=staff">Sign In</a></p></div>';
+  }
+  async function staffAccess() {
+    if (!grid) return { allowed: true, role: "" };
+    try {
+      const supabase = await getClient();
+      const user = supabase ? await currentUser(supabase) : null;
+      if (!user) return { allowed: false, role: "" };
+      const meta = user.user_metadata || {};
+      let profile = null;
+      try {
+        const { data } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
+        profile = data;
+      } catch (error) {}
+      const role = (profile && profile.role) || meta.role || "";
+      return { allowed: role === "staff" || role === "admin", role: role };
+    } catch (error) {
+      return { allowed: false, role: "" };
+    }
+  }
+  const baseSelect = "id,title,role_needed,city,area,staff_count,offered_salary,salary_min,duty_type,employment_type,timings,start_date,description,status,created_at";
+  function fetchJobs() {
+    const headers = { apikey: config.anonKey, Authorization: "Bearer " + config.anonKey };
+    const withAge = config.url + "/rest/v1/public_job_listings?select=" + baseSelect + ",preferred_age_min,preferred_age_max&order=created_at.desc&limit=100";
+    const withoutAge = config.url + "/rest/v1/public_job_listings?select=" + baseSelect + "&order=created_at.desc&limit=100";
+    return fetch(withAge, { headers: headers })
+      .then((res) => (res.ok ? res.json() : fetch(withoutAge, { headers: headers }).then((r2) => (r2.ok ? r2.json() : []))))
+      .catch(() => []);
+  }
+  staffAccess().then((access) => {
+    if (grid && !access.allowed) {
+      grid.innerHTML = signUpPrompt(access.role);
+      document.querySelectorAll(".staff-filters select, .staff-filters button").forEach((el) => { el.disabled = true; });
+      const count = document.getElementById("job-filter-count");
+      if (count) count.textContent = "Sign up as staff to use filters";
+      const note = document.getElementById("public-jobs-note");
+      if (note) note.textContent = "Job filters are available to signed in staff only. Please sign up first, then sign in with the same staff account.";
+      if (!track) return;
+    }
+    return fetchJobs().then((rows) => {
+      rows = Array.isArray(rows) ? rows : [];
+      if (track && rows.length) {
         track.innerHTML = rows.map((r) => card(r, false)).join("") + rows.map((r) => card(r, true)).join("");
         const note = document.getElementById("home-jobs-note");
         if (note) note.textContent = "Real client job openings are shown here with role, city, timings and salary. Client name and contact details stay hidden and enquiry happens through our office.";
       }
-      if (grid) {
-        grid.innerHTML = rows.map((r) => card(r, false)).join("") + rows.map((r) => card(r, true)).join("");
-        const note = document.getElementById("public-jobs-note");
-        if (note) note.textContent = "Real client job openings are shown below. Client name and contact details stay hidden, only the requirement is visible. Ask our office about any opening on WhatsApp.";
+      if (grid && access.allowed) {
+        const fields = {
+          category: document.getElementById("job-filter-category"),
+          salary: document.getElementById("job-filter-salary"),
+          age: document.getElementById("job-filter-age"),
+          city: document.getElementById("job-filter-city")
+        };
+        const count = document.getElementById("job-filter-count");
+        const clear = document.getElementById("job-filter-clear");
+        const params = new URLSearchParams(window.location.search);
+        if (fields.category && params.get("category")) fields.category.value = params.get("category");
+        if (fields.city && params.get("city")) fields.city.value = params.get("city");
+        function render() {
+          const matched = rows.filter((row) =>
+            categoryMatches(row, fields.category && fields.category.value) &&
+            salaryMatches(row, fields.salary && fields.salary.value) &&
+            ageMatches(row, fields.age && fields.age.value) &&
+            (!(fields.city && fields.city.value) || norm(row.city) === norm(fields.city.value))
+          );
+          grid.innerHTML = matched.length ? matched.map((r) => card(r, false)).join("") : emptyCard("No open job matches these filters", "Try a wider salary range, another age group or another city. Our office may also have suitable openings that are not shown here yet.");
+          if (count) count.textContent = matched.length + (matched.length === 1 ? " open job found" : " open jobs found");
+          const note = document.getElementById("public-jobs-note");
+          if (note) note.textContent = "Real client job openings are shown below. Client name and contact details stay hidden, only the requirement is visible. Ask our office about any opening on WhatsApp.";
+        }
+        Object.values(fields).forEach((el) => { if (el) el.addEventListener("change", render); });
+        if (clear) clear.addEventListener("click", () => { Object.values(fields).forEach((el) => { if (el) el.value = ""; }); render(); });
+        render();
       }
-    })
-    .catch(() => {});
+    });
+  }).catch(() => {
+    const count = document.getElementById("job-filter-count");
+    if (count && grid) count.textContent = "Jobs could not load. Please refresh or ask our office.";
+  });
 })();

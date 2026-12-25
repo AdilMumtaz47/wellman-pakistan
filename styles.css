@@ -134,3 +134,6 @@ main h3,.card h3{font-size:17px}
 input,select,textarea{font-size:16px}
 }
 @media(max-width:380px){.hero h1{font-size:38px}}
+/* Hired page and New Jobs filters Dec 25 */
+.badge.hired{background:#dcfce7;color:#166534}
+@media(max-width:1450px) and (min-width:1241px){nav{gap:7px}nav a{font-size:12px}}
