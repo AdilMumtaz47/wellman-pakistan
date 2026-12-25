@@ -254,18 +254,10 @@ function whatsappMessage(kind) {
       line("Duty type", "duty_type"), line("Timings", "timings"), line("Offered salary", "salary"),
       line("Start date", "start_date"), line("Staff needed", "people"), line("Requirement", "message")];
   } else {
-    const docs = [];
-    [["cnic_front", "CNIC front ready"], ["cnic_back", "CNIC back ready"], ["photo", "Photo ready"], ["electricity_bill", "Electricity bill ready"],
-     ["driving_licence", "Driving licence ready"], ["police_certificate", "Police character certificate ready"]]
-      .forEach(([id, label]) => { const el = document.getElementById(id); if (el && el.files.length) docs.push(label); });
-    lines = ["Assalamualaikum, I want to register for work through Easy Hiring Pakistan.",
-      line("Category", "service"), "Name: " + val("first_name") + " " + val("second_name"),
-      line("Father or spouse name", "guardian_name"), line("Age", "age"), line("Mobile", "phone"),
-      line("Email", "email"), line("City", "city"), line("Area", "area"),
-      line("Qualifications", "qualifications"), line("Experience", "experience"),
-      val("guarantor_name") ? "Guarantor: " + val("guarantor_name") + (val("guarantor_relation") ? " (" + val("guarantor_relation") + ")" : "") : "",
-      line("Expected salary", "expected_salary"), "Documents: " + docs.join(", "),
-      "CNIC and document files are ready for office checking. Please guide me on safe sharing."];
+    const name = (val("first_name") + " " + val("second_name")).trim() || "......";
+    lines = ["Assalamualaikum",
+      "I am " + name + " From " + (val("city") || "......."),
+      "I have submitted my credentials to register as a " + (val("service") || ".......") + ". I want a job through Easy Hiring Pakistan. Please consider my CV."];
   }
   return lines.filter(Boolean).join("\n");
 }
@@ -995,12 +987,45 @@ if (adminDashboard) {
       return { image: { bytes: new Uint8Array(await jpeg.arrayBuffer()), width, height } };
     } catch (e) { return { reason: "unreadable" }; }
   }
+  async function fetchLogoImage() {
+    try {
+      const response = await fetch(new URL("../images/logo.png", window.location.href));
+      if (!response.ok) return null;
+      const blob = await response.blob();
+      let source = null;
+      try { source = await createImageBitmap(blob, { resizeWidth: 320, resizeHeight: 320 }); }
+      catch (e) { source = await createImageBitmap(blob); }
+      const width = 320, height = 320;
+      const canvas = document.createElement("canvas");
+      canvas.width = width; canvas.height = height;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      ctx.clearRect(0, 0, width, height);
+      ctx.drawImage(source, 0, 0, width, height);
+      if (source.close) source.close();
+      const pixels = ctx.getImageData(0, 0, width, height).data;
+      const rgb = new Uint8Array(width * height * 3);
+      const alpha = new Uint8Array(width * height);
+      for (let i = 0, p = 0; i < pixels.length; i += 4, p++) {
+        rgb[p * 3] = pixels[i]; rgb[p * 3 + 1] = pixels[i + 1]; rgb[p * 3 + 2] = pixels[i + 2];
+        alpha[p] = pixels[i + 3];
+      }
+      const compress = async (bytes) => {
+        if (typeof CompressionStream === "undefined") return { bytes, filter: "" };
+        try {
+          const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate"));
+          return { bytes: new Uint8Array(await new Response(stream).arrayBuffer()), filter: " /Filter /FlateDecode" };
+        } catch (e) { return { bytes, filter: "" }; }
+      };
+      return { width, height, rgb: await compress(rgb), alpha: await compress(alpha) };
+    } catch (e) { return null; }
+  }
   async function downloadPdf(row, kind) {
     const docs = docPaths(row);
     statusEl.hidden = false;
     statusEl.textContent = "Preparing PDF with complete details" + (docs.length ? " and document pages" : "") + ". Please wait.";
     const docResults = [];
     for (const doc of docs) docResults.push(await fetchDocImage(doc));
+    const logo = await fetchLogoImage();
     const docNote = (result) => result.image
       ? "Included on its own page in this PDF"
       : result.reason === "pdf" ? "Stored as a PDF file, open it from the admin dashboard"
@@ -1074,12 +1099,20 @@ if (adminDashboard) {
     const rect = (x, yy, w, h, color) => {
       ops.push(color + " rg " + x.toFixed(1) + " " + yy.toFixed(1) + " " + w.toFixed(1) + " " + h.toFixed(1) + " re f");
     };
-    const newPage = () => { pages.push({ ops, image: null }); ops = []; y = H - 64; };
+    const logoOp = (x, yy, size) => { if (logo) ops.push("q " + size + " 0 0 " + size + " " + x + " " + yy + " cm /Logo Do Q"); };
+    const newPage = () => {
+      pages.push({ ops, image: null }); ops = [];
+      rect(0, H - 58, W, 58, "0.03 0.18 0.30");
+      logoOp(M, H - 52, 44);
+      text(M + 54, H - 36, 15, "Easy Hiring Pakistan", true, "1 1 1");
+      y = H - 88;
+    };
     const ensure = (need) => { if (y - need < 64) newPage(); };
 
     rect(0, H - 96, W, 96, "0.03 0.18 0.30");
-    text(M, H - 46, 20, "Easy Hiring Pakistan", true, "1 1 1");
-    text(M, H - 68, 12, kind === "client" ? "Client Requirement Record" : "Staff Application Record", false, "0.75 0.88 1");
+    logoOp(M, H - 84, 68);
+    text(M + 80, H - 46, 20, "Easy Hiring Pakistan", true, "1 1 1");
+    text(M + 80, H - 68, 12, kind === "client" ? "Client Requirement Record" : "Staff Application Record", false, "0.75 0.88 1");
     text(W - 210, H - 46, 11, "Status: " + label(row.status || (kind === "client" ? "open" : "pending")), true, "1 1 1");
     text(W - 210, H - 68, 10, kind === "staff"
       ? (row.status === "approved" ? (row.verified_badge ? "Green Verified Staff" : "Yellow Approved profile") : "Not on main display")
@@ -1127,9 +1160,10 @@ if (adminDashboard) {
       const docOps = [];
       const keepOps = ops; ops = docOps;
       rect(0, H - 72, W, 72, "0.03 0.18 0.30");
-      text(M, H - 44, 17, doc.name, true, "1 1 1");
+      logoOp(M, H - 64, 56);
+      text(M + 66, H - 40, 17, doc.name, true, "1 1 1");
       const subtitle = titleFor(row, kind) + "  |  private office document";
-      text(M, H - 62, 11, subtitle.length > 78 ? subtitle.slice(0, 75) + "..." : subtitle, false, "0.75 0.88 1");
+      text(M + 66, H - 60, 11, subtitle.length > 68 ? subtitle.slice(0, 65) + "..." : subtitle, false, "0.75 0.88 1");
       if (!img) {
         const message = result.reason === "pdf"
           ? "This document was uploaded as a PDF file, so it is not printed inside this summary. Open it from the admin dashboard with the Open " + doc.name + " button. File name: " + doc.path.split("/").pop()
@@ -1148,13 +1182,29 @@ if (adminDashboard) {
     const add = (body) => { objects.push(body); return objects.length; };
     const fontId = add(enc.encode("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"));
     const boldId = add(enc.encode("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>"));
+    let logoId = 0, watermarkStateId = 0;
+    if (logo) {
+      const imageObject = (part, colorSpace, extra) => {
+        const head = enc.encode("<< /Type /XObject /Subtype /Image /Width " + logo.width + " /Height " + logo.height +
+          " /ColorSpace " + colorSpace + " /BitsPerComponent 8" + part.filter + " /Length " + part.bytes.length + (extra || "") + " >>\nstream\n");
+        const tail = enc.encode("\nendstream");
+        const body = new Uint8Array(head.length + part.bytes.length + tail.length);
+        body.set(head, 0); body.set(part.bytes, head.length); body.set(tail, head.length + part.bytes.length);
+        return add(body);
+      };
+      const alphaId = imageObject(logo.alpha, "/DeviceGray");
+      logoId = imageObject(logo.rgb, "/DeviceRGB", " /SMask " + alphaId + " 0 R");
+      watermarkStateId = add(enc.encode("<< /Type /ExtGState /ca 0.08 /CA 0.08 >>"));
+    }
     const pageIds = [];
     const pageObjectIndexes = [];
     pages.forEach((page, pageIndex) => {
       const footer = "BT /F1 9 Tf 0.45 0.52 0.60 rg " + M + " 34 Td (Easy Hiring Pakistan, private office record, page " +
         (pageIndex + 1) + " of " + pages.length + ") Tj ET";
-      let content = page.ops.join("\n") + "\n" + footer;
-      let resources = "<< /Font << /F1 " + fontId + " 0 R /F2 " + boldId + " 0 R >> >>";
+      const watermark = logo ? "q /GSWM gs 340 0 0 340 " + ((W - 340) / 2) + " 240 cm /Logo Do Q" : "";
+      let content = (page.image ? "" : watermark + "\n") + page.ops.join("\n") + "\n" + footer;
+      let xobjects = logo ? "/Logo " + logoId + " 0 R " : "";
+      let resources = "";
       if (page.image) {
         const img = page.image;
         const maxW = W - M * 2, maxH = H - 190;
@@ -1168,8 +1218,12 @@ if (adminDashboard) {
         body.set(head, 0); body.set(img.bytes, head.length); body.set(tail, head.length + img.bytes.length);
         const imageId = add(body);
         content += "\nq " + dw.toFixed(1) + " 0 0 " + dh.toFixed(1) + " " + dx.toFixed(1) + " " + dy.toFixed(1) + " cm /Im1 Do Q";
-        resources = "<< /Font << /F1 " + fontId + " 0 R /F2 " + boldId + " 0 R >> /XObject << /Im1 " + imageId + " 0 R >> >>";
+        if (watermark) content += "\n" + watermark;
+        xobjects += "/Im1 " + imageId + " 0 R ";
       }
+      resources = "<< /Font << /F1 " + fontId + " 0 R /F2 " + boldId + " 0 R >>" +
+        (xobjects ? " /XObject << " + xobjects + ">>" : "") +
+        (logo ? " /ExtGState << /GSWM " + watermarkStateId + " 0 R >>" : "") + " >>";
       const stream = enc.encode(content);
       const contentHead = enc.encode("<< /Length " + stream.length + " >>\nstream\n");
       const contentTail = enc.encode("\nendstream");
