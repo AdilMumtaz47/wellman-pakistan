@@ -1389,6 +1389,7 @@ if (accountDashboard) {
       .replace(/\b\d{5}-\d{7}-\d\b/g, "").replace(/\+?\d[\d\s-]{8,}\d/g, "")
       .replace(/\s{2,}/g, " ").trim().slice(0, 280);
   }
+  let clientIdentity = { name: "", city: "" };
   function card(row, dup) {
     const name = row.full_name || "Approved staff profile";
     const role = row.role_applied || "Staff";
@@ -1396,7 +1397,7 @@ if (accountDashboard) {
     const salary = Number(String(row.expected_salary || "").replace(/[^0-9.]/g, ""));
     const lines = [["Role", role], ["City", row.city], ["Age", row.age], ["Qualifications", row.qualifications], ["Experience", cleanExperience(row.experience)], ["Expected salary", salary ? "Rs " + salary.toLocaleString("en-PK") : ""]]
       .filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== "");
-    const waText = encodeURIComponent("Assalamualaikum, I want to select the " + role + " profile of " + name + " from Easy Hiring Pakistan. Please share details through your office.");
+    const waText = encodeURIComponent("Assalamualaikum\nI am " + (clientIdentity.name || "........") + " From " + (clientIdentity.city || "........") + "\nI want to Hire the " + role + " profile " + name + " from Easy Hiring Pakistan. Please contact me back to initiate the hiring process of the said Staff.");
     return '<article class="card job-card public-staff-card' + (dup ? " dup" : "") + '"' + (dup ? ' aria-hidden="true"' : "") + '>' + badge + "<h3>" + esc(name) + "</h3><p>" +
       lines.map(([k, v]) => "<strong>" + esc(k) + "</strong> " + esc(v)).join("<br>") +
       '</p><p>Contact details stay protected. Select this profile and our office will guide the next step.</p><p><a class="btn" href="https://wa.me/923215252052?text=' + waText + '"' + (dup ? ' tabindex="-1"' : "") + '>Select This Profile on WhatsApp</a></p></article>';
@@ -1415,20 +1416,32 @@ if (accountDashboard) {
     return '<div class="card"><span class="badge approved">Client account needed</span><h3>' + esc(title) + '</h3><p>' + esc(text) + '</p><p><a class="btn" href="' + prefix + 'sign-up/?next=' + encodeURIComponent(next) + '&role=client">Sign Up as Client</a> <a class="btn alt" href="' + prefix + 'sign-in/?next=' + encodeURIComponent(next) + '&role=client">Sign In</a></p></div>';
   }
   async function clientAccess() {
-    if (!grid && !categoryGrid) return { allowed: true, role: "" };
+    const gated = Boolean(grid || categoryGrid);
     try {
       const supabase = await getClient();
       const user = supabase ? await currentUser(supabase) : null;
-      if (!user) return { allowed: false, role: "" };
-      let role = "";
+      if (!user) return { allowed: !gated, role: "" };
+      const meta = user.user_metadata || {};
+      let profile = null;
       try {
-        const { data } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
-        role = data && data.role;
+        const { data } = await supabase.from("profiles").select("role,full_name,first_name,second_name,city").eq("id", user.id).maybeSingle();
+        profile = data;
       } catch (error) {}
-      if (!role) role = user.user_metadata && user.user_metadata.role;
-      return { allowed: role === "client" || role === "admin", role: role || "" };
+      if (!profile) {
+        try {
+          const { data } = await supabase.from("profiles").select("role,full_name,city").eq("id", user.id).maybeSingle();
+          profile = data;
+        } catch (error) {}
+      }
+      profile = profile || {};
+      const role = profile.role || meta.role || "";
+      clientIdentity = {
+        name: profile.full_name || [profile.first_name || meta.first_name, profile.second_name || meta.second_name].filter(Boolean).join(" ") || meta.full_name || "",
+        city: profile.city || meta.city || ""
+      };
+      return { allowed: !gated || role === "client" || role === "admin", role: role || "" };
     } catch (error) {
-      return { allowed: false, role: "" };
+      return { allowed: !gated, role: "" };
     }
   }
   const url = config.url + "/rest/v1/public_staff_profiles?select=id,full_name,role_applied,city,age,qualifications,experience,expected_salary,verified_badge,created_at&order=created_at.desc&limit=100";
