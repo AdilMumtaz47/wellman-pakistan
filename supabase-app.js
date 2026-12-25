@@ -91,7 +91,7 @@ const OPTIONAL_COLUMNS = new Set([
   "salary_max", "first_name", "second_name", "title",
   "guarantor_name", "guarantor_relation", "guarantor_phone",
   "location_latitude", "location_longitude", "location_accuracy",
-  "location_captured_at", "verified_badge"
+  "location_captured_at", "verified_badge", "office_job_name", "duty_preference"
 ]);
 function rejectedOptionalColumn(error, row) {
   const message = ((error && error.message) || "") + " " + ((error && error.details) || "");
@@ -410,6 +410,8 @@ async function savePhaseForm(supabase, user, kind, editId, existingDocs, submiss
     role_applied: val("service"),
     qualifications: val("qualifications"),
     experience: [val("experience"), "Qualifications: " + val("qualifications"),
+      val("office_job_name") ? "Office job name: " + val("office_job_name") : "",
+      val("duty_preference") ? "Duty preference: " + val("duty_preference") : "",
       "Father or spouse name: " + val("guardian_name"), "Age: " + val("age"),
       "City: " + val("city"), "Area: " + val("area"), "Mobile: " + val("phone"),
       "Email: " + val("email"),
@@ -421,6 +423,8 @@ async function savePhaseForm(supabase, user, kind, editId, existingDocs, submiss
       val("location_accuracy") ? "Location accuracy metres: " + val("location_accuracy") : "",
       val("location_captured_at") ? "Location captured at: " + val("location_captured_at") : ""].filter(Boolean).join("\n"),
     expected_salary: moneyOrNull(val("expected_salary")),
+    office_job_name: val("service") === "Office Staff" ? (val("office_job_name") || undefined) : undefined,
+    duty_preference: val("duty_preference") || undefined,
     guarantor_name: val("guarantor_name"),
     guarantor_relation: val("guarantor_relation"),
     guarantor_phone: val("guarantor_phone"),
@@ -648,6 +652,26 @@ if (phaseForm) {
   const next = kind === "client" ? "hire" : "apply";
   const role = kind === "client" ? "client" : "staff";
   const gate = document.getElementById("auth-gate");
+  // Office Staff applicants name the exact office job, such as Data
+  // Analyst or Receptionist, and the experience box then asks for
+  // that job experience. Other categories never see the field.
+  function syncOfficeJobField() {
+    const service = document.getElementById("service");
+    const wrap = document.getElementById("office-job-field");
+    const select = document.getElementById("office_job_name");
+    const experience = document.getElementById("experience");
+    if (!service || !wrap || !select) return;
+    const isOffice = kind === "staff" && service.value === "Office Staff";
+    wrap.hidden = !isOffice;
+    select.required = isOffice;
+    if (!isOffice) select.value = "";
+    if (experience) experience.placeholder = isOffice
+      ? "Write your office job experience, for example data work, reception work, computer skills, software used and years of experience"
+      : "Write your work experience, duties handled and years of experience";
+  }
+  const serviceEl = document.getElementById("service");
+  if (serviceEl) serviceEl.addEventListener("change", syncOfficeJobField);
+  syncOfficeJobField();
   async function requireSignedIn() {
     if (!configured) {
       if (gate) gate.textContent = "Account sign in setup is being finished. Please try again shortly.";
@@ -722,6 +746,10 @@ if (phaseForm) {
           set("cnic", row.cnic); set("phone", row.phone || packed(row.experience, "Mobile"));
           set("city", row.city); set("area", row.area || packed(row.experience, "Area"));
           set("service", row.role_applied); set("expected_salary", row.expected_salary);
+          set("office_job_name", row.office_job_name || packed(row.experience, "Office job name"));
+          set("duty_preference", row.duty_preference || packed(row.experience, "Duty preference"));
+          syncOfficeJobField();
+          set("office_job_name", row.office_job_name || packed(row.experience, "Office job name"));
           set("qualifications", row.qualifications || packed(row.experience, "Qualifications"));
           set("guarantor_name", row.guarantor_name || packed(row.experience, "Guarantor name"));
           set("guarantor_relation", row.guarantor_relation || packed(row.experience, "Guarantor relation"));
@@ -821,6 +849,8 @@ if (phaseForm) {
           return;
         }
       }
+      if (val("service") === "Office Staff" && !val("office_job_name")) { fail("Please choose your office job name, for example Data Analyst or Receptionist.", "office_job_name"); return; }
+      if (!val("duty_preference")) { fail("Please choose duty preference, live in 24 hours or 12 hours duty.", "duty_preference"); return; }
       const expected = moneyOrNull(val("expected_salary"));
       if (!expected || expected < 5000 || expected > 2000000) { fail("Please write expected salary in numbers, for example 50000.", "expected_salary"); return; }
       for (const id of ["driving_licence", "police_certificate"]) {
@@ -1218,7 +1248,9 @@ if (adminDashboard) {
         ["Location captured at", row.location_captured_at || packedVal("Location captured at")]
       ]]);
       sections.push(["Work details", [
-        ["Job category", row.role_applied], ["Qualifications", row.qualifications || packedVal("Qualifications")],
+        ["Job category", row.role_applied], ["Office job name", row.office_job_name || packedVal("Office job name")],
+        ["Duty preference", row.duty_preference || packedVal("Duty preference")],
+        ["Qualifications", row.qualifications || packedVal("Qualifications")],
         ["Experience", String(row.experience || "").split("\nQualifications:")[0]],
         ["Expected salary", row.expected_salary]
       ]]);
@@ -1324,13 +1356,55 @@ if (adminDashboard) {
       ops = keepOps;
     });
 
+    // Professional round approval stamp on every page of an approved
+    // or hired staff record. Green with Verified Badge only when the
+    // office ticked verification, amber Approved Profile otherwise,
+    // so the stamp never claims a badge that was not given.
+    const stampWanted = kind === "staff" && ["approved", "placed"].includes(row.status);
+    const stampColor = row.verified_badge ? "0.08 0.50 0.24" : "0.71 0.33 0.04";
+    const stampBottom = row.verified_badge ? "VERIFIED BADGE" : "APPROVED PROFILE";
+    function approvalStampOps() {
+      if (!stampWanted) return "";
+      const R = 54, r = 43, k = 0.5523;
+      const circle = (rad) => {
+        const c = rad * k;
+        return [rad + " 0 m", rad + " " + c + " " + c + " " + rad + " 0 " + rad + " c",
+          (-c) + " " + rad + " " + (-rad) + " " + c + " " + (-rad) + " 0 c",
+          (-rad) + " " + (-c) + " " + (-c) + " " + (-rad) + " 0 " + (-rad) + " c",
+          c + " " + (-rad) + " " + rad + " " + (-c) + " " + rad + " 0 c"].join(" ");
+      };
+      const arcText = (word, radius, centerAngle, flip) => {
+        const chars = word.split("");
+        const step = (flip ? 6.4 : 7.2) / radius;
+        return chars.map((ch, i) => {
+          const a = centerAngle + (i - (chars.length - 1) / 2) * step * (flip ? 1 : -1);
+          const x = Math.cos(a) * radius, y = Math.sin(a) * radius;
+          const rot = a + (flip ? Math.PI / 2 : -Math.PI / 2);
+          const cos = Math.cos(rot).toFixed(4), sin = Math.sin(rot).toFixed(4);
+          return "BT /F2 8.5 Tf " + stampColor + " rg " + cos + " " + sin + " " + (-sin) + " " + cos + " " +
+            x.toFixed(1) + " " + y.toFixed(1) + " Tm (" + pdfEscape(ch) + ") Tj ET";
+        }).join("\n");
+      };
+      const angle = -8 * Math.PI / 180;
+      const cos = Math.cos(angle).toFixed(4), sin = Math.sin(angle).toFixed(4);
+      const cx = W - M - 58, cy = 118;
+      return ["q /GSSTAMP gs " + cos + " " + sin + " " + (-sin) + " " + cos + " " + cx + " " + cy + " cm",
+        "1 1 1 rg " + circle(R) + " f",
+        stampColor + " RG 2.6 w " + circle(R) + " S",
+        stampColor + " RG 1.1 w " + circle(r) + " S",
+        arcText("APPROVED", 45.5, Math.PI / 2, false),
+        arcText(stampBottom, 50, -Math.PI / 2, true),
+        logo ? "q 46 0 0 46 -23 -23 cm /Logo Do Q" : "BT /F2 9 Tf " + stampColor + " rg -28 -3 Td (EASY HIRING) Tj ET",
+        "Q"].join("\n");
+    }
+
     // Assemble the PDF with byte accurate offsets.
     const enc = new TextEncoder();
     const objects = [];
     const add = (body) => { objects.push(body); return objects.length; };
     const fontId = add(enc.encode("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"));
     const boldId = add(enc.encode("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>"));
-    let logoId = 0, watermarkStateId = 0;
+    let logoId = 0, watermarkStateId = 0, stampStateId = 0;
     if (logo) {
       const imageObject = (part, colorSpace, extra) => {
         const head = enc.encode("<< /Type /XObject /Subtype /Image /Width " + logo.width + " /Height " + logo.height +
@@ -1343,7 +1417,9 @@ if (adminDashboard) {
       const alphaId = imageObject(logo.alpha, "/DeviceGray");
       logoId = imageObject(logo.rgb, "/DeviceRGB", " /SMask " + alphaId + " 0 R");
       watermarkStateId = add(enc.encode("<< /Type /ExtGState /ca 0.08 /CA 0.08 >>"));
+      stampStateId = add(enc.encode("<< /Type /ExtGState /ca 0.94 /CA 0.94 >>"));
     }
+    if (!stampStateId) stampStateId = add(enc.encode("<< /Type /ExtGState /ca 0.94 /CA 0.94 >>"));
     const pageIds = [];
     const pageObjectIndexes = [];
     pages.forEach((page, pageIndex) => {
@@ -1369,9 +1445,10 @@ if (adminDashboard) {
         if (watermark) content += "\n" + watermark;
         xobjects += "/Im1 " + imageId + " 0 R ";
       }
+      content += "\n" + approvalStampOps();
       resources = "<< /Font << /F1 " + fontId + " 0 R /F2 " + boldId + " 0 R >>" +
         (xobjects ? " /XObject << " + xobjects + ">>" : "") +
-        (logo ? " /ExtGState << /GSWM " + watermarkStateId + " 0 R >>" : "") + " >>";
+        " /ExtGState << " + (logo ? "/GSWM " + watermarkStateId + " 0 R " : "") + "/GSSTAMP " + stampStateId + " 0 R >>" + " >>";
       const stream = enc.encode(content);
       const contentHead = enc.encode("<< /Length " + stream.length + " >>\nstream\n");
       const contentTail = enc.encode("\nendstream");
@@ -1588,12 +1665,42 @@ if (accountDashboard) {
   }
   function cleanExperience(text) {
     return String(text || "").split(/\n+/).map((line) => line.trim())
-      .filter((line) => line && !/^(qualifications|father or spouse name|guardian name|age|city|area|mobile|phone|email|cnic|date of birth|guarantor name|guarantor relation|guarantor phone|location latitude|location longitude|location accuracy metres|location captured at)\s*:/i.test(line))
+      .filter((line) => line && !/^(qualifications|office job name|duty preference|father or spouse name|guardian name|age|city|area|mobile|phone|email|cnic|date of birth|guarantor name|guarantor relation|guarantor phone|location latitude|location longitude|location accuracy metres|location captured at)\s*:/i.test(line))
       .join(" ").replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "")
       .replace(/\b\d{5}-\d{7}-\d\b/g, "").replace(/\+?\d[\d\s-]{8,}\d/g, "")
       .replace(/\s{2,}/g, " ").trim().slice(0, 280);
   }
   let clientIdentity = { name: "", city: "" };
+  let stampSeq = 0;
+  function assetPrefix() {
+    const script = document.querySelector('script[src*="supabase-app.js"]');
+    const src = script ? script.getAttribute("src") || "" : "";
+    return src.replace(/supabase-app\.js.*$/, "");
+  }
+  function packedLine(row, labelText) {
+    const line = String(row.experience || "").split("\n").find((l) => l.startsWith(labelText + ":"));
+    return line ? line.slice(labelText.length + 1).trim() : "";
+  }
+  // Professional round approval stamp, curved Approved text on top,
+  // Verified Badge below and the office logo in the centre. Green
+  // only for verified profiles, amber for approved profiles whose
+  // Verified badge has not been added yet.
+  function approvalStamp(row) {
+    stampSeq++;
+    const id = "stamp-arc-" + stampSeq;
+    const verified = Boolean(row.verified_badge);
+    const bottom = verified ? "VERIFIED BADGE" : "APPROVED PROFILE";
+    return '<span class="approval-stamp ' + (verified ? "verified" : "approved") + '" role="img" aria-label="Approved' + (verified ? ", Verified Badge" : " profile") + ' stamp">' +
+      '<svg viewBox="0 0 120 120" aria-hidden="true"><defs>' +
+      '<path id="' + id + '-top" d="M 15,60 A 45,45 0 0 1 105,60"></path>' +
+      '<path id="' + id + '-bottom" d="M 8,60 A 52,52 0 0 0 112,60"></path></defs>' +
+      '<circle class="stamp-ring" cx="60" cy="60" r="56"></circle>' +
+      '<circle class="stamp-ring-inner" cx="60" cy="60" r="44"></circle>' +
+      '<text font-size="10.5" fill="currentColor"><textPath href="#' + id + '-top" startOffset="50%" text-anchor="middle">APPROVED</textPath></text>' +
+      '<text font-size="9" fill="currentColor"><textPath href="#' + id + '-bottom" startOffset="50%" text-anchor="middle">' + bottom + '</textPath></text>' +
+      '<circle cx="20" cy="60" r="2.2" fill="currentColor"></circle><circle cx="100" cy="60" r="2.2" fill="currentColor"></circle></svg>' +
+      '<img src="' + assetPrefix() + 'images/logo.png" alt="" loading="lazy"></span>';
+  }
   function card(row, dup, hired) {
     const name = row.full_name || (hired ? "Hired staff profile" : "Approved staff profile");
     const role = row.role_applied || "Staff";
@@ -1601,13 +1708,13 @@ if (accountDashboard) {
       ? '<span class="badge hired">&#10003; Hired</span>' + (row.verified_badge ? ' <span class="badge verified">&#10003; Verified Staff</span>' : "")
       : row.verified_badge ? '<span class="badge verified">&#10003; Verified Staff</span>' : '<span class="badge approved">Approved profile</span>';
     const salary = Number(String(row.expected_salary || "").replace(/[^0-9.]/g, ""));
-    const lines = [["Role", role], ["City", row.city], ["Age", row.age], ["Qualifications", row.qualifications], ["Experience", cleanExperience(row.experience)], ["Expected salary", salary ? "Rs " + salary.toLocaleString("en-PK") : ""]]
+    const lines = [["Role", role], ["Office job name", row.office_job_name || packedLine(row, "Office job name")], ["Duty preference", row.duty_preference || packedLine(row, "Duty preference")], ["City", row.city], ["Age", row.age], ["Qualifications", row.qualifications], ["Experience", cleanExperience(row.experience)], ["Expected salary", salary ? "Rs " + salary.toLocaleString("en-PK") : ""]]
       .filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== "");
     const waText = encodeURIComponent("Assalamualaikum\nI am " + (clientIdentity.name || "........") + " From " + (clientIdentity.city || "........") + "\nI want to Hire the " + role + " profile " + name + " from Easy Hiring Pakistan. Please contact me back to initiate the hiring process of the said Staff.");
     const footer = hired
       ? '<p>Hired through Easy Hiring Pakistan. Contact details stay protected.</p>'
       : '<p>Contact details stay protected. Select this profile and our office will guide the next step.</p><p><a class="btn" href="https://wa.me/923215252052?text=' + waText + '"' + (dup ? ' tabindex="-1"' : "") + '>Select This Profile on WhatsApp</a></p>';
-    return '<article class="card job-card public-staff-card' + (dup ? " dup" : "") + '"' + (dup ? ' aria-hidden="true"' : "") + '>' + badge + "<h3>" + esc(name) + "</h3><p>" +
+    return '<article class="card job-card public-staff-card' + (dup ? " dup" : "") + '"' + (dup ? ' aria-hidden="true"' : "") + '>' + approvalStamp(row) + badge + "<h3>" + esc(name) + "</h3><p>" +
       lines.map(([k, v]) => "<strong>" + esc(k) + "</strong> " + esc(v)).join("<br>") +
       "</p>" + footer + "</article>";
   }
@@ -1653,11 +1760,18 @@ if (accountDashboard) {
       return { allowed: !gated, role: "" };
     }
   }
-  const url = config.url + "/rest/v1/public_staff_profiles?select=id,full_name,role_applied,city,age,qualifications,experience,expected_salary,verified_badge,created_at&order=created_at.desc&limit=100";
+  const staffSelect = "id,full_name,role_applied,office_job_name,duty_preference,city,age,qualifications,experience,expected_salary,verified_badge,created_at";
+  const staffSelectOld = "id,full_name,role_applied,city,age,qualifications,experience,expected_salary,verified_badge,created_at";
+  const url = config.url + "/rest/v1/public_staff_profiles?select=" + staffSelect + "&order=created_at.desc&limit=100";
+  const urlOld = config.url + "/rest/v1/public_staff_profiles?select=" + staffSelectOld + "&order=created_at.desc&limit=100";
+  function fetchRows(primary, fallback) {
+    const headers = { apikey: config.anonKey, Authorization: "Bearer " + config.anonKey };
+    return fetch(primary, { headers }).then((res) => res.ok ? res.json() : fetch(fallback, { headers }).then((r) => (r.ok ? r.json() : [])));
+  }
   if (hiredGrid) {
-    const hiredUrl = config.url + "/rest/v1/public_hired_profiles?select=id,full_name,role_applied,city,age,qualifications,experience,verified_badge,created_at&order=created_at.desc&limit=100";
-    fetch(hiredUrl, { headers: { apikey: config.anonKey, Authorization: "Bearer " + config.anonKey } })
-      .then((res) => (res.ok ? res.json() : []))
+    const hiredUrl = config.url + "/rest/v1/public_hired_profiles?select=" + staffSelect.replace("expected_salary,", "") + "&order=created_at.desc&limit=100";
+    const hiredUrlOld = config.url + "/rest/v1/public_hired_profiles?select=" + staffSelectOld.replace("expected_salary,", "") + "&order=created_at.desc&limit=100";
+    fetchRows(hiredUrl, hiredUrlOld)
       .then((rows) => {
         rows = Array.isArray(rows) ? rows : [];
         const note = document.getElementById("hired-note");
@@ -1690,8 +1804,7 @@ if (accountDashboard) {
       }
       return;
     }
-    return fetch(url, { headers: { apikey: config.anonKey, Authorization: "Bearer " + config.anonKey } })
-    .then((res) => (res.ok ? res.json() : []))
+    return fetchRows(url, urlOld)
     .then((rows) => {
       rows = Array.isArray(rows) ? rows : [];
       if (track && rows.length) {

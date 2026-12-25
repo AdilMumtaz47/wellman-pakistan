@@ -166,6 +166,19 @@ input,select,textarea{font-size:16px}
 @media(max-width:380px){.hero h1{font-size:38px}}
 /* Hired page and New Jobs filters Dec 25 */
 .badge.hired{background:#dcfce7;color:#166534}
+/* Approved round stamp Dec 25 */
+.public-staff-card{position:relative;padding-right:118px}
+.approval-stamp{position:absolute;top:14px;right:14px;width:96px;height:96px;transform:rotate(-8deg);pointer-events:none;filter:drop-shadow(0 3px 6px rgba(8,47,77,.18))}
+.approval-stamp svg{width:100%;height:100%;display:block;overflow:visible}
+.approval-stamp img{position:absolute;left:50%;top:50%;width:42px;height:42px;object-fit:contain;transform:translate(-50%,-50%);opacity:.92}
+.approval-stamp .stamp-ring{fill:rgba(255,255,255,.72);stroke-width:2.6}
+.approval-stamp .stamp-ring-inner{fill:none;stroke-width:1.2}
+.approval-stamp text{font-family:Inter,system-ui,Arial,sans-serif;font-weight:950;letter-spacing:1.6px}
+.approval-stamp.verified{color:#15803d}.approval-stamp.verified .stamp-ring,.approval-stamp.verified .stamp-ring-inner{stroke:#15803d}
+.approval-stamp.approved{color:#b45309}.approval-stamp.approved .stamp-ring,.approval-stamp.approved .stamp-ring-inner{stroke:#d97706}
+.office-job-help{margin:8px 0 0;color:#587086;font-size:14px;line-height:1.55}
+@media(max-width:680px){.public-staff-card{padding-right:96px}.approval-stamp{width:78px;height:78px;top:12px;right:12px}.approval-stamp img{width:34px;height:34px}}
+
 @media(max-width:1450px) and (min-width:1241px){nav{gap:7px}nav a{font-size:12px}}
 """
 _ASSET_VERSION=None
@@ -320,7 +333,7 @@ def phase_two_form(path,title,desc,heading,intro,kind):
 {account}
 <fieldset><legend>Staff requirement</legend><div class="form-grid">
 <div><label for="service">Staff category <span class="required-mark">*</span></label><select id="service" name="service" required>{opts}</select></div>
-<div><label for="duty_type">Duty type <span class="required-mark">*</span></label><select id="duty_type" name="duty_type" required><option>Day duty</option><option>Night duty</option><option>Full day duty</option><option>Live in duty</option><option>Part time duty</option></select></div>
+<div><label for="duty_type">Duty type <span class="required-mark">*</span></label><select id="duty_type" name="duty_type" required><option>Live in (24 hours)</option><option>12 hours duty</option><option>Day duty</option><option>Night duty</option><option>Full day duty</option><option>Live in duty</option><option>Part time duty</option></select></div>
 <div><label for="timings">Timings <span class="required-mark">*</span></label><input id="timings" name="timings" placeholder="For example 9 AM to 6 PM" required></div>
 <div><label for="salary">Offered salary <span class="required-mark">*</span></label><input id="salary" name="salary" inputmode="numeric" placeholder="For example 50000 per month" required></div>
 <div><label for="start_date">Start date</label><input id="start_date" name="start_date" type="date"></div>
@@ -344,6 +357,8 @@ def phase_two_form(path,title,desc,heading,intro,kind):
 {account}
 <fieldset><legend>Work details</legend><div class="form-grid">
 <div><label for="service">Job category <span class="required-mark">*</span></label><select id="service" name="service" required>{opts}</select></div>
+<div id="office-job-field" hidden><label for="office_job_name">Office job name <span class="required-mark">*</span></label><select id="office_job_name" name="office_job_name"><option value="">Choose office job name</option><option>Data Analyst</option><option>Data Entry Operator</option><option>Receptionist</option><option>Office Boy</option><option>Sweeper</option><option>Graphic Designer</option><option>Accountant</option><option>Clerk</option><option>Other office job</option></select><p class="office-job-help">Choose the exact office job you want, for example Data Analyst or Receptionist. Then write that job experience in the experience box below.</p></div>
+<div><label for="duty_preference">Duty preference <span class="required-mark">*</span></label><select id="duty_preference" name="duty_preference" required><option value="">Choose duty preference</option><option>Live in (24 hours)</option><option>12 hours duty</option><option>Both live in and 12 hours suit me</option></select><p class="field-help">This choice applies to every job category. Live in means staying at the duty place for 24 hours.</p></div>
 <div><label for="expected_salary">Expected salary <span class="required-mark">*</span></label><input id="expected_salary" name="expected_salary" inputmode="numeric" placeholder="For example 50000 per month" required></div>
 <div class="full"><label for="qualifications">Qualifications <span class="required-mark">*</span></label><input id="qualifications" name="qualifications" placeholder="Education, training or certificate" required></div>
 <div class="full"><label for="experience">Experience <span class="required-mark">*</span></label><textarea id="experience" name="experience" rows="5" placeholder="Write your work experience, duties handled and years of experience" required></textarea></div>
