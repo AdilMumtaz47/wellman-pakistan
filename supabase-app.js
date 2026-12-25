@@ -1677,7 +1677,8 @@ if (accountDashboard) {
   const categoryBox = document.querySelector("[data-staff-category]");
   const categoryGrid = document.getElementById("category-staff-grid");
   const hiredGrid = document.getElementById("hired-grid");
-  if ((!track && !grid && !categoryGrid && !hiredGrid) || !configured) return;
+  const miniTrack = document.getElementById("start-profiles-track");
+  if ((!track && !grid && !categoryGrid && !hiredGrid && !miniTrack) || !configured) return;
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const norm = (v) => String(v || "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
   const aliases = {
@@ -1751,6 +1752,15 @@ if (accountDashboard) {
     return '<article class="card job-card public-staff-card' + (dup ? " dup" : "") + '"' + (dup ? ' aria-hidden="true"' : "") + '>' + approvalStamp(row) + badge + "<h3>" + esc(name) + "</h3><p>" +
       lines.map(([k, v]) => "<strong>" + esc(k) + "</strong> " + esc(v)).join("<br>") +
       "</p>" + footer + "</article>";
+  }
+
+  // Start Here mini slide, real approved profiles only from the safe
+  // public view, fast slide, no contact details.
+  function miniCard(row, dup) {
+    const salary = Number(String(row.expected_salary || "").replace(/[^0-9.]/g, ""));
+    const badge = row.verified_badge ? '<span class="mini-badge verified">Verified Staff</span>' : '<span class="mini-badge approved">Approved profile</span>';
+    const sub = [row.role_applied, row.city, salary ? "Rs " + salary.toLocaleString("en-PK") : ""].filter(Boolean).join(", ");
+    return '<div class="slide-card"' + (dup ? ' aria-hidden="true"' : "") + '>' + badge + "<strong>" + esc(row.full_name || "Approved staff profile") + "</strong><span>" + esc(sub) + "</span></div>";
   }
   function emptyCard(title, text) {
     return '<div class="card"><span class="badge approved">No matching profile yet</span><h3>' + esc(title) + '</h3><p>' + esc(text) + '</p><p><a class="btn" href="https://wa.me/923215252052?text=' + encodeURIComponent("Assalamualaikum, I am looking for staff through Easy Hiring Pakistan. Please guide me about available approved profiles.") + '">Ask Our Office on WhatsApp</a></p></div>';
@@ -1841,6 +1851,11 @@ if (accountDashboard) {
     return fetchRows(url, urlOld)
     .then((rows) => {
       rows = Array.isArray(rows) ? rows : [];
+      if (miniTrack && rows.length) {
+        const set = Array.from({ length: Math.max(1, Math.ceil(4 / rows.length)) }, () => rows).flat();
+        miniTrack.innerHTML = set.map((r) => miniCard(r, false)).join("") + set.map((r) => miniCard(r, true)).join("");
+        miniTrack.style.animationDuration = Math.max(12, set.length * 4) + "s";
+      }
       if (track && rows.length) {
         track.innerHTML = rows.map((r) => card(r, false)).join("") + rows.map((r) => card(r, true)).join("");
         const note = document.getElementById("home-staff-note");
@@ -1900,7 +1915,8 @@ if (accountDashboard) {
 (function publicJobDisplay() {
   const track = document.getElementById("home-jobs-track");
   const grid = document.getElementById("public-jobs-grid");
-  if ((!track && !grid) || !configured) return;
+  const miniTrack = document.getElementById("start-jobs-track");
+  if ((!track && !grid && !miniTrack) || !configured) return;
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   function cleanDetails(text) {
     return String(text || "")
@@ -1943,6 +1959,13 @@ if (accountDashboard) {
       "</p>" + (details ? "<p>" + esc(details) + "</p>" : "") +
       "<p>Client name and contact details stay hidden. Ask our office about this job and we will guide the next step.</p>" +
       '<p><a class="btn" href="https://wa.me/923215252052?text=' + waText + '"' + (dup ? ' tabindex="-1"' : "") + ">Ask About This Job on WhatsApp</a></p></article>";
+  }
+
+  // Start Here mini slide, real open jobs at normal speed, client
+  // name and contact details never shown.
+  function miniCard(row, dup) {
+    const sub = [row.city, row.timings, salaryText(row)].filter(Boolean).join(", ");
+    return '<div class="slide-card"' + (dup ? ' aria-hidden="true"' : "") + '><span class="mini-badge job">Open job</span><strong>' + esc(row.role_needed || "Staff required") + "</strong><span>" + esc(sub) + "</span></div>";
   }
   const norm = (v) => String(v || "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
   const aliases = {
@@ -2031,6 +2054,16 @@ if (accountDashboard) {
     }
     return fetchJobs().then((rows) => {
       rows = Array.isArray(rows) ? rows : [];
+      if (miniTrack && rows.length) {
+        const set = Array.from({ length: Math.max(1, Math.ceil(4 / rows.length)) }, () => rows).flat();
+        miniTrack.innerHTML = set.map((r) => miniCard(r, false)).join("") + set.map((r) => miniCard(r, true)).join("");
+        miniTrack.style.animationDuration = Math.max(12, set.length * 4) + "s";
+      }
+      if (miniTrack && rows.length) {
+        const set = Array.from({ length: Math.max(1, Math.ceil(4 / rows.length)) }, () => rows).flat();
+        miniTrack.innerHTML = set.map((r) => miniCard(r, false)).join("") + set.map((r) => miniCard(r, true)).join("");
+        miniTrack.style.animationDuration = Math.max(21, set.length * 7) + "s";
+      }
       if (track && rows.length) {
         track.innerHTML = rows.map((r) => card(r, false)).join("") + rows.map((r) => card(r, true)).join("");
         const note = document.getElementById("home-jobs-note");
