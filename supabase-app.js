@@ -50,6 +50,15 @@ function unknownColumn(error) {
   const match = /'([a-z_]+)' column/i.exec(message);
   return match ? match[1] : "";
 }
+// The old employment_type column has its own narrow check rule and
+// rejected plain duty labels such as Day duty. Duty is saved in
+// duty_type and in the packed description, so if any older cached
+// code path still sends employment_type and the database rejects
+// only that duplicate field, drop it once and save the real form.
+function rejectedDuplicateColumn(error) {
+  const message = (error && error.message) || "";
+  return /client_requirements_employment_type_check/i.test(message) ? "employment_type" : "";
+}
 async function writeRow(supabase, table, payload, upsert) {
   const row = { ...payload };
   Object.keys(row).forEach((key) => { if (row[key] === undefined) delete row[key]; });
@@ -59,7 +68,7 @@ async function writeRow(supabase, table, payload, upsert) {
       : supabase.from(table).insert(row).select("*");
     const { data, error } = await query;
     if (!error) return data && data[0] ? data[0] : row;
-    const column = unknownColumn(error);
+    const column = unknownColumn(error) || rejectedDuplicateColumn(error);
     if (column && column in row && column !== "id") { delete row[column]; continue; }
     throw error;
   }
@@ -74,7 +83,7 @@ async function updateRow(supabase, table, id, ownerColumn, ownerId, payload) {
       if (!data || !data.length) throw new Error("This form could not be found in your account.");
       return data[0];
     }
-    const column = unknownColumn(error);
+    const column = unknownColumn(error) || rejectedDuplicateColumn(error);
     if (column && column in row) { delete row[column]; continue; }
     throw error;
   }
@@ -314,7 +323,6 @@ async function savePhaseForm(supabase, user, kind, editId, existingDocs) {
       salary_min: numberOrNull(val("salary")),
       salary_max: numberOrNull(val("salary")),
       offered_salary: val("salary"),
-      employment_type: val("duty_type"),
       duty_type: val("duty_type"),
       timings: val("timings"),
       start_date: val("start_date") || undefined,
