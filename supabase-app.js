@@ -1032,12 +1032,38 @@ if (adminDashboard) {
     return row.full_name || p.full_name || row.title || row.role_needed || row.role_applied || (kind === "client" ? "Client requirement" : "Staff application");
   }
   function fieldsFor(row, kind) {
-    const skip = new Set(["id", "client_id", "applicant_id", "requirement_id", "documents", "document_path", "status", "created_at", "updated_at", "verified_badge"]);
+    // Full name already carries first and second name, and the two
+    // preferred age limits read as one line, so the split columns
+    // never repeat in the admin card or the PDF record.
+    const skip = new Set(["id", "client_id", "applicant_id", "requirement_id", "documents", "document_path", "status", "created_at", "updated_at", "verified_badge", "first_name", "second_name", "preferred_age_min", "preferred_age_max", "submission_id"]);
+    const packedBackup = {
+      "Client name": row.full_name || row.first_name, "Area": row.area, "Timings": row.timings,
+      "Duty type": row.duty_type, "Offered salary": row.offered_salary || row.salary_min,
+      "Preferred age": row.preferred_age_min || row.preferred_age_max, "Start date": row.start_date,
+      "Mobile": row.phone, "Email": row.email
+    };
+    const cleanDescription = (value) => String(value).split("\n").filter((line) => {
+      const match = line.match(/^([^:]+):/);
+      return !(match && packedBackup[match[1].trim()]);
+    }).join("\n").trim();
     const fields = Object.entries(row)
       .filter(([k, v]) => !skip.has(k) && show(v))
       .filter(([k]) => !(k === "employment_type" && row.duty_type))
       .filter(([k]) => !((k === "salary_min" || k === "salary_max") && row.offered_salary))
-      .map(([k, v]) => [label(k), show(v)]);
+      .map(([k, v]) => k === "description" ? ["Requirement", cleanDescription(v)] : [label(k), show(v)])
+      .filter(([, v]) => v.trim() !== "");
+    const fullName = row.full_name || [row.first_name, row.second_name].filter(Boolean).join(" ");
+    if (fullName && !fields.some(([k]) => k === "Full Name")) fields.unshift(["Full Name", fullName]);
+    const packedAge = String(row.description || "").split("\n").find((line) => line.startsWith("Preferred age:"));
+    const preferredAge = row.preferred_age_min && row.preferred_age_max
+      ? row.preferred_age_min + " to " + row.preferred_age_max + " years"
+      : row.preferred_age_min ? row.preferred_age_min + " years and above"
+      : row.preferred_age_max ? "Up to " + row.preferred_age_max + " years"
+      : packedAge && packedAge.slice("Preferred age:".length).trim() === "Any age" ? "Any age" : "";
+    if (preferredAge) {
+      const salaryIndex = fields.findIndex(([k]) => k === "Offered Salary");
+      fields.splice(salaryIndex >= 0 ? salaryIndex + 1 : fields.length, 0, ["Preferred age", preferredAge]);
+    }
     if (kind === "staff" && row.location_latitude && row.location_longitude) {
       fields.push(["Current location map", "https://www.google.com/maps?q=" + row.location_latitude + "," + row.location_longitude]);
     }
@@ -1592,12 +1618,19 @@ if (accountDashboard) {
   const label = (k) => k.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
   const statusLabel = (st) => st === "placed" ? "Hired" : label(st);
   function card(row, kind) {
-    const skip = new Set(["id", "client_id", "applicant_id", "requirement_id", "documents", "document_path", "status", "created_at", "updated_at", "cnic", "date_of_birth", "guarantor_phone", "location_latitude", "location_longitude", "location_accuracy", "location_captured_at"]);
-    const fields = Object.entries(row).filter(([k, v]) => !skip.has(k) && v != null && v !== "")
+    const skip = new Set(["id", "client_id", "applicant_id", "requirement_id", "documents", "document_path", "status", "created_at", "updated_at", "cnic", "date_of_birth", "guarantor_phone", "location_latitude", "location_longitude", "location_accuracy", "location_captured_at", "first_name", "second_name", "preferred_age_min", "preferred_age_max", "submission_id"]);
+    const fieldRows = Object.entries(row).filter(([k, v]) => !skip.has(k) && v != null && v !== "")
       .filter(([k]) => !(k === "employment_type" && row.duty_type))
       .filter(([k]) => !((k === "salary_min" || k === "salary_max") && row.offered_salary))
       .filter(([k]) => k !== "verified_badge")
-      .map(([k, v]) => '<div class="admin-field"><strong>' + esc(label(k)) + "</strong><span>" + esc(typeof v === "object" ? JSON.stringify(v) : v) + "</span></div>").join("");
+      .map(([k, v]) => [label(k), typeof v === "object" ? JSON.stringify(v) : String(v)]);
+    if (row.preferred_age_min || row.preferred_age_max) {
+      const age = row.preferred_age_min && row.preferred_age_max ? row.preferred_age_min + " to " + row.preferred_age_max + " years"
+        : row.preferred_age_min ? row.preferred_age_min + " years and above" : "Up to " + row.preferred_age_max + " years";
+      const salaryIndex = fieldRows.findIndex(([k]) => k === "Offered Salary");
+      fieldRows.splice(salaryIndex >= 0 ? salaryIndex + 1 : fieldRows.length, 0, ["Preferred age", age]);
+    }
+    const fields = fieldRows.map(([k, v]) => '<div class="admin-field"><strong>' + esc(k) + "</strong><span>" + esc(v) + "</span></div>").join("");
     const statusNote = kind === "client"
       ? (["placed", "closed"].includes(row.status) ? "This job is hidden from the New Jobs display." : "This job shows on the New Jobs display with your name and contact details hidden.")
       : (row.status === "approved" ? (row.verified_badge ? "Your profile shows on the main display with the green Verified Staff badge." : "Your profile shows on the main display with the yellow Approved profile badge.") : row.status === "placed" ? "Congratulations. Your profile now shows on the Hired page with safe public details only." : "Our office will review your application and update the status here.");
