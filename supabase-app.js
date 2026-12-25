@@ -255,7 +255,7 @@ function whatsappMessage(kind) {
       line("Start date", "start_date"), line("Staff needed", "people"), line("Requirement", "message")];
   } else {
     const docs = [];
-    [["cnic_front", "CNIC front ready"], ["cnic_back", "CNIC back ready"], ["photo", "Photo ready"],
+    [["cnic_front", "CNIC front ready"], ["cnic_back", "CNIC back ready"], ["photo", "Photo ready"], ["electricity_bill", "Electricity bill ready"],
      ["driving_licence", "Driving licence ready"], ["police_certificate", "Police character certificate ready"]]
       .forEach(([id, label]) => { const el = document.getElementById(id); if (el && el.files.length) docs.push(label); });
     lines = ["Assalamualaikum, I want to register for work through Easy Hiring Pakistan.",
@@ -263,6 +263,7 @@ function whatsappMessage(kind) {
       line("Father or spouse name", "guardian_name"), line("Age", "age"), line("Mobile", "phone"),
       line("Email", "email"), line("City", "city"), line("Area", "area"),
       line("Qualifications", "qualifications"), line("Experience", "experience"),
+      val("guarantor_name") ? "Guarantor: " + val("guarantor_name") + (val("guarantor_relation") ? " (" + val("guarantor_relation") + ")" : "") : "",
       line("Expected salary", "expected_salary"), "Documents: " + docs.join(", "),
       "CNIC and document files are ready for office checking. Please guide me on safe sharing."];
   }
@@ -273,7 +274,7 @@ function openWhatsApp(kind) {
 }
 async function uploadDocuments(supabase, user) {
   const paths = {};
-  for (const id of ["cnic_front", "cnic_back", "photo", "driving_licence", "police_certificate"]) {
+  for (const id of ["cnic_front", "cnic_back", "photo", "electricity_bill", "driving_licence", "police_certificate"]) {
     const input = document.getElementById(id);
     if (!input || !input.files.length) continue;
     const file = input.files[0];
@@ -345,8 +346,22 @@ async function savePhaseForm(supabase, user, kind, editId, existingDocs) {
     experience: [val("experience"), "Qualifications: " + val("qualifications"),
       "Father or spouse name: " + val("guardian_name"), "Age: " + val("age"),
       "City: " + val("city"), "Area: " + val("area"), "Mobile: " + val("phone"),
-      "Email: " + val("email")].join("\n"),
+      "Email: " + val("email"),
+      "Guarantor name: " + val("guarantor_name"),
+      "Guarantor relation: " + val("guarantor_relation"),
+      "Guarantor phone: " + val("guarantor_phone"),
+      val("location_latitude") ? "Location latitude: " + val("location_latitude") : "",
+      val("location_longitude") ? "Location longitude: " + val("location_longitude") : "",
+      val("location_accuracy") ? "Location accuracy metres: " + val("location_accuracy") : "",
+      val("location_captured_at") ? "Location captured at: " + val("location_captured_at") : ""].filter(Boolean).join("\n"),
     expected_salary: numberOrNull(val("expected_salary")),
+    guarantor_name: val("guarantor_name"),
+    guarantor_relation: val("guarantor_relation"),
+    guarantor_phone: val("guarantor_phone"),
+    location_latitude: val("location_latitude") ? Number(val("location_latitude")) : undefined,
+    location_longitude: val("location_longitude") ? Number(val("location_longitude")) : undefined,
+    location_accuracy: val("location_accuracy") ? Number(val("location_accuracy")) : undefined,
+    location_captured_at: val("location_captured_at") || undefined,
     status: "pending"
   };
   // Save the application row first, then upload documents, then attach
@@ -633,18 +648,31 @@ if (phaseForm) {
           set("city", row.city); set("area", row.area || packed(row.experience, "Area"));
           set("service", row.role_applied); set("expected_salary", row.expected_salary);
           set("qualifications", row.qualifications || packed(row.experience, "Qualifications"));
+          set("guarantor_name", row.guarantor_name || packed(row.experience, "Guarantor name"));
+          set("guarantor_relation", row.guarantor_relation || packed(row.experience, "Guarantor relation"));
+          set("guarantor_phone", row.guarantor_phone || packed(row.experience, "Guarantor phone"));
+          set("location_latitude", row.location_latitude || packed(row.experience, "Location latitude"));
+          set("location_longitude", row.location_longitude || packed(row.experience, "Location longitude"));
+          set("location_accuracy", row.location_accuracy || packed(row.experience, "Location accuracy metres"));
+          set("location_captured_at", row.location_captured_at || packed(row.experience, "Location captured at"));
+          if (val("location_latitude") && val("location_longitude")) {
+            const lc = document.getElementById("location_consent");
+            if (lc) lc.checked = true;
+            const ls = document.getElementById("location_status");
+            if (ls) ls.textContent = "Current location already saved for private office verification. Tap the location button only if you want to update it.";
+          }
           set("experience", String(row.experience || "").split("\nQualifications:")[0]);
           let docs = row.documents;
           if (typeof docs === "string") { try { docs = JSON.parse(docs); } catch (e) { docs = null; } }
           if (!docs && row.document_path) {
             docs = {};
             String(row.document_path).split(",").forEach((path) => {
-              const key = ["cnic_front", "cnic_back", "photo", "driving_licence", "police_certificate"].find((k) => path.includes(k));
+              const key = ["cnic_front", "cnic_back", "photo", "electricity_bill", "driving_licence", "police_certificate"].find((k) => path.includes(k));
               if (key) docs[key] = path.trim();
             });
           }
           phaseForm.dataset.existingDocs = JSON.stringify(docs || {});
-          ["cnic_front", "cnic_back", "photo"].forEach((id) => {
+          ["cnic_front", "cnic_back", "photo", "electricity_bill"].forEach((id) => {
             const input = document.getElementById(id);
             if (input && docs && docs[id]) {
               input.required = false;
@@ -696,7 +724,10 @@ if (phaseForm) {
       }
       if (!/^03[0-9]{2}-[0-9]{7}$/.test(val("phone"))) { fail("Please write your mobile number like 0300-1234567.", "phone"); return; }
       if (!/^[0-9]{5}-[0-9]{7}-[0-9]$/.test(val("cnic"))) { fail("Please write the full CNIC number. Dashes are added automatically.", "cnic"); return; }
-      for (const [id, labelText] of [["cnic_front", "CNIC front side"], ["cnic_back", "CNIC back side"], ["photo", "recent photo"]]) {
+      if (!val("guarantor_name")) { fail("Please write the guarantor name.", "guarantor_name"); return; }
+      if (!val("guarantor_relation")) { fail("Please write your relation with the guarantor.", "guarantor_relation"); return; }
+      if (!/^03[0-9]{2}-[0-9]{7}$/.test(val("guarantor_phone"))) { fail("Please write the guarantor phone number like 0300-1234567.", "guarantor_phone"); return; }
+      for (const [id, labelText] of [["cnic_front", "CNIC front side"], ["cnic_back", "CNIC back side"], ["photo", "recent photo"], ["electricity_bill", "house electricity bill"]]) {
         const input = document.getElementById(id);
         if ((!input || !input.files.length) && !existingDocs[id]) {
           fail("Please choose your " + labelText + " file before submitting.", id);
@@ -748,6 +779,22 @@ if (phaseForm) {
     try {
       auth = await requireSignedIn();
       if (!auth) return;
+      if (kind === "staff") {
+        const lc = document.getElementById("location_consent");
+        if (lc && lc.checked && !val("location_latitude") && navigator.geolocation) {
+          setStatus("Getting your current location for private office verification. Please allow permission if your phone asks.");
+          await new Promise((resolve) => {
+            navigator.geolocation.getCurrentPosition((pos) => {
+              const setHidden = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+              setHidden("location_latitude", pos.coords.latitude.toFixed(6));
+              setHidden("location_longitude", pos.coords.longitude.toFixed(6));
+              setHidden("location_accuracy", Math.round(pos.coords.accuracy || 0));
+              setHidden("location_captured_at", new Date(pos.timestamp || Date.now()).toISOString());
+              resolve();
+            }, () => resolve(), { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+          });
+        }
+      }
       await savePhaseForm(auth.supabase, auth.user, kind, phaseForm.dataset.editId || "", existingDocs);
       setStatus("Saved in your account. WhatsApp is opening so our office also receives your message. Taking you to your dashboard.");
       openWhatsApp(kind);
@@ -782,7 +829,7 @@ if (adminDashboard) {
   let staff = [];
   let profiles = {};
   const STATUSES = { client: ["open", "pending", "reviewing", "contacted", "shortlisted", "matched", "placed", "closed"], staff: ["pending", "reviewing", "contacted", "shortlisted", "approved", "rejected", "placed", "closed"] };
-  const DOC_LABELS = { cnic_front: "CNIC front", cnic_back: "CNIC back", photo: "Photo", driving_licence: "Driving licence", police_certificate: "Police character certificate" };
+  const DOC_LABELS = { cnic_front: "CNIC front", cnic_back: "CNIC back", photo: "Photo", electricity_bill: "Electricity bill", driving_licence: "Driving licence", police_certificate: "Police character certificate" };
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const label = (k) => k.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
   const show = (v) => {
@@ -817,6 +864,9 @@ if (adminDashboard) {
       .filter(([k]) => !(k === "employment_type" && row.duty_type))
       .filter(([k]) => !((k === "salary_min" || k === "salary_max") && row.offered_salary))
       .map(([k, v]) => [label(k), show(v)]);
+    if (kind === "staff" && row.location_latitude && row.location_longitude) {
+      fields.push(["Current location map", "https://www.google.com/maps?q=" + row.location_latitude + "," + row.location_longitude]);
+    }
     const p = profileFor(row, kind);
     [["Account name", p.full_name], ["Account email", p.email], ["Account phone", p.phone], ["Account city", p.city], ["Account area", p.area]]
       .forEach(([k, v]) => { if (v && !fields.some((f) => f[1] === String(v))) fields.push([k, String(v)]); });
@@ -838,7 +888,7 @@ if (adminDashboard) {
       '<div class="admin-actions"><label>Status <select data-status="' + kind + ":" + index + '">' + options + '</select></label>' +
       (kind === "staff" ? '<label class="admin-verified"><input type="checkbox" data-verified="staff:' + index + '"' + (row.verified_badge ? " checked" : "") + '> Green Verified badge on main display</label>' : "") +
       '<button type="button" data-save="' + kind + ":" + index + '">' + (kind === "staff" ? "Save status and badge" : "Save status") + "</button>" +
-      '<button type="button" data-pdf="' + kind + ":" + index + '">Download PDF summary</button>' + docButtons +
+      '<button type="button" data-pdf="' + kind + ":" + index + '">Download full PDF record</button>' + docButtons +
       (kind === "staff"
         ? '<p class="admin-save-help"><strong>How to use Save status and badge.</strong> Choose the status first. Tick the green Verified badge box only when verification is complete. Then press Save status and badge. Approved profiles show on the main display. With the box ticked the public badge is green. Without the tick the public badge is yellow and says Approved profile. Nothing changes until you press save.</p>'
         : '<p class="admin-save-help"><strong>How to use Save status.</strong> Choose the status first, then press Save status. Open and other active statuses show this job on the New Jobs display with client name and contact details hidden. Placed or Closed hides the job from the display. Nothing changes until you press save.</p>') +
@@ -876,48 +926,219 @@ if (adminDashboard) {
   function pdfEscape(text) {
     return String(text).replace(/[^\x20-\x7E]/g, " ").replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
   }
-  function downloadPdf(row, kind) {
-    const lines = ["Easy Hiring Pakistan", kind === "client" ? "Client Requirement Summary" : "Staff Application Summary", titleFor(row, kind), "Status: " + (row.status || (kind === "client" ? "open" : "pending")),
-      kind === "staff"
-        ? "Main display badge: " + (row.status === "approved" ? (row.verified_badge ? "Green Verified Staff" : "Yellow Approved profile") : "Not on main display")
-        : "New Jobs display: " + (["placed", "closed"].includes(row.status) ? "Hidden" : "Shown with client name and contact details hidden"),
-      "Submitted: " + (row.created_at || ""), ""];
-    fieldsFor(row, kind).forEach(([k, v]) => lines.push(k + ": " + v));
+  async function fetchDocImage(doc) {
+    // Returns {bytes, width, height} as JPEG, or null for PDF files
+    // and anything that cannot be read as an image.
+    try {
+      const { data, error } = await supabase.storage.from("documents").createSignedUrl(doc.path, 3600);
+      if (error || !data || !data.signedUrl) return null;
+      const response = await fetch(data.signedUrl);
+      if (!response.ok) return null;
+      const blob = await response.blob();
+      if (/pdf/i.test(blob.type) || /\.pdf$/i.test(doc.path)) return null;
+      const bitmap = await createImageBitmap(blob);
+      const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+      const width = Math.max(1, Math.round(bitmap.width * scale));
+      const height = Math.max(1, Math.round(bitmap.height * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = width; canvas.height = height;
+      canvas.getContext("2d").drawImage(bitmap, 0, 0, width, height);
+      const jpeg = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+      if (!jpeg) return null;
+      return { bytes: new Uint8Array(await jpeg.arrayBuffer()), width, height };
+    } catch (e) { return null; }
+  }
+  async function downloadPdf(row, kind) {
     const docs = docPaths(row);
-    if (docs.length) { lines.push("", "Documents in private office storage:"); docs.forEach((d) => lines.push(d.name + ": " + d.path.split("/").pop())); }
-    const wrapped = [];
-    lines.forEach((line) => {
-      const words = String(line).split(/\s+/);
-      let cur = "";
-      words.forEach((w) => { if ((cur + " " + w).trim().length > 92) { wrapped.push(cur); cur = w; } else cur = (cur + " " + w).trim(); });
-      wrapped.push(cur);
-    });
+    statusEl.hidden = false;
+    statusEl.textContent = "Preparing PDF with complete details" + (docs.length ? " and document pages" : "") + ". Please wait.";
+    const images = [];
+    for (const doc of docs) images.push(await fetchDocImage(doc));
+
+    const W = 595, H = 842, M = 46;
+    const wrapText = (text, maxChars) => {
+      const out = [];
+      String(text == null ? "" : text).split(/\n+/).forEach((part) => {
+        const words = part.split(/\s+/).filter(Boolean);
+        if (!words.length) { out.push(""); return; }
+        let cur = "";
+        words.forEach((w) => {
+          if (cur && (cur + " " + w).length > maxChars) { out.push(cur); cur = w; }
+          else cur = cur ? cur + " " + w : w;
+          while (cur.length > maxChars) { out.push(cur.slice(0, maxChars)); cur = cur.slice(maxChars); }
+        });
+        if (cur) out.push(cur);
+      });
+      return out.length ? out : [""];
+    };
+    const profile = profileFor(row, kind);
+    const packedVal = (labelText) => {
+      const line = String(row.experience || "").split("\n").find((l) => l.startsWith(labelText + ":"));
+      return line ? line.slice(labelText.length + 1).trim() : "";
+    };
+    const sections = [];
+    if (kind === "staff") {
+      sections.push(["Personal details", [
+        ["Full name", row.full_name], ["Father or spouse name", row.guardian_name || packedVal("Father or spouse name")],
+        ["Date of birth", row.date_of_birth ? String(row.date_of_birth).slice(0, 10) : ""], ["Age", row.age || packedVal("Age")],
+        ["CNIC number", row.cnic], ["City", row.city], ["Area", row.area || packedVal("Area")]
+      ]]);
+      sections.push(["Contact and location", [
+        ["Mobile or WhatsApp", row.phone || packedVal("Mobile")], ["Email", row.email || profile.email],
+        ["Current location", (row.location_latitude && row.location_longitude)
+          ? row.location_latitude + ", " + row.location_longitude + " (accuracy about " + (row.location_accuracy || "?") + " metres)"
+          : "Not shared"],
+        ["Location map", (row.location_latitude && row.location_longitude)
+          ? "https://www.google.com/maps?q=" + row.location_latitude + "," + row.location_longitude : ""],
+        ["Location captured at", row.location_captured_at || packedVal("Location captured at")]
+      ]]);
+      sections.push(["Work details", [
+        ["Job category", row.role_applied], ["Qualifications", row.qualifications || packedVal("Qualifications")],
+        ["Experience", String(row.experience || "").split("\nQualifications:")[0]],
+        ["Expected salary", row.expected_salary]
+      ]]);
+      sections.push(["Guarantor reference", [
+        ["Guarantor name", row.guarantor_name || packedVal("Guarantor name")],
+        ["Relation", row.guarantor_relation || packedVal("Guarantor relation")],
+        ["Guarantor phone", row.guarantor_phone || packedVal("Guarantor phone")]
+      ]]);
+    } else {
+      sections.push(["Requirement details", fieldsFor(row, kind)]);
+    }
+    sections.push(["Documents checklist", docs.length
+      ? docs.map((d, i) => [d.name, images[i] ? "Included on its own page in this PDF" : "Stored privately, open it from the admin dashboard"])
+      : [["Documents", "No documents uploaded"]]]);
+
+    // Build page content streams. Text pages first, then one page
+    // per document image so CNIC, photo, electricity bill and
+    // certificate each get a full clear page.
     const pages = [];
-    for (let i = 0; i < wrapped.length; i += 46) pages.push(wrapped.slice(i, i + 46));
-    let objects = [];
-    const add = (body) => { objects.push(body); return objects.length; };
-    const fontId = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
-    const pageIds = [];
-    pages.forEach((pageLines) => {
-      const stream = "BT /F1 11 Tf 50 790 Td 15 TL " + pageLines.map((l, i) => (i ? "T* " : "") + "(" + pdfEscape(l) + ") Tj").join(" ") + " ET";
-      const contentId = add("<< /Length " + stream.length + " >>\nstream\n" + stream + "\nendstream");
-      pageIds.push(add("<< /Type /Page /Parent PAGES_ID 0 R /MediaBox [0 0 595 842] /Contents " + contentId + " 0 R /Resources << /Font << /F1 " + fontId + " 0 R >> >> >>"));
+    let ops = [];
+    let y = 0;
+    const text = (x, yy, size, str, bold, color) => {
+      ops.push("BT /" + (bold ? "F2" : "F1") + " " + size + " Tf " + (color || "0.12 0.16 0.22") + " rg " +
+        x.toFixed(1) + " " + yy.toFixed(1) + " Td (" + pdfEscape(str) + ") Tj ET");
+    };
+    const rect = (x, yy, w, h, color) => {
+      ops.push(color + " rg " + x.toFixed(1) + " " + yy.toFixed(1) + " " + w.toFixed(1) + " " + h.toFixed(1) + " re f");
+    };
+    const newPage = () => { pages.push({ ops, image: null }); ops = []; y = H - 64; };
+    const ensure = (need) => { if (y - need < 64) newPage(); };
+
+    rect(0, H - 96, W, 96, "0.03 0.18 0.30");
+    text(M, H - 46, 20, "Easy Hiring Pakistan", true, "1 1 1");
+    text(M, H - 68, 12, kind === "client" ? "Client Requirement Record" : "Staff Application Record", false, "0.75 0.88 1");
+    text(W - 210, H - 46, 11, "Status: " + label(row.status || (kind === "client" ? "open" : "pending")), true, "1 1 1");
+    text(W - 210, H - 68, 10, kind === "staff"
+      ? (row.status === "approved" ? (row.verified_badge ? "Green Verified Staff" : "Yellow Approved profile") : "Not on main display")
+      : (["placed", "closed"].includes(row.status) ? "Hidden from New Jobs" : "Shown on New Jobs"), false, "0.75 0.88 1");
+    y = H - 132;
+    wrapText(titleFor(row, kind), 42).forEach((line) => { text(M, y, 19, line, true, "0.03 0.18 0.30"); y -= 24; });
+    text(M, y, 11, [row.role_needed || row.role_applied, row.city, row.created_at ? "Submitted " + new Date(row.created_at).toLocaleString() : ""].filter(Boolean).join("  |  "), false, "0.35 0.45 0.55");
+    y -= 30;
+
+    sections.forEach(([title, rows]) => {
+      const visible = rows.filter(([, v]) => v != null && String(v).trim() !== "");
+      if (!visible.length) return;
+      ensure(52);
+      rect(M, y - 6, W - M * 2, 26, "0.88 0.94 1");
+      text(M + 12, y + 2, 13, title, true, "0.03 0.18 0.30");
+      y -= 34;
+      visible.forEach(([k, v]) => {
+        const lines = wrapText(v, 58);
+        ensure(Math.max(20, lines.length * 15 + 8));
+        text(M + 4, y, 11, k, true, "0.25 0.35 0.45");
+        lines.forEach((line, i) => text(M + 168, y - i * 15, 11, line, false));
+        y -= Math.max(20, lines.length * 15 + 6);
+        rect(M, y + 12, W - M * 2, 0.6, "0.88 0.92 0.96");
+      });
+      y -= 14;
     });
-    const pagesId = add("<< /Type /Pages /Kids [" + pageIds.map((id) => id + " 0 R").join(" ") + "] /Count " + pageIds.length + " >>");
-    objects = objects.map((o) => o.replace("PAGES_ID", pagesId));
-    const catalogId = add("<< /Type /Catalog /Pages " + pagesId + " 0 R >>");
-    let pdf = "%PDF-1.4\n";
+    ensure(40);
+    wrapText("Private office record. Contact details, CNIC, guarantor details, location and documents must stay with the office and be shared only with explicit consent through the office.", 92)
+      .forEach((line) => { text(M, y, 10, line, false, "0.45 0.25 0.05"); y -= 14; });
+    pages.push({ ops, image: null });
+
+    docs.forEach((doc, i) => {
+      const img = images[i];
+      const docOps = [];
+      const keepOps = ops; ops = docOps;
+      rect(0, H - 72, W, 72, "0.03 0.18 0.30");
+      text(M, H - 44, 17, doc.name, true, "1 1 1");
+      text(M, H - 62, 11, titleFor(row, kind) + "  |  private office document", false, "0.75 0.88 1");
+      if (!img) {
+        wrapText("This document is stored as a PDF file or could not be read as an image, so it is not printed inside this summary. Open it from the admin dashboard with the Open " + doc.name + " button. File name: " + doc.path.split("/").pop(), 88)
+          .forEach((line, n) => text(M, H - 120 - n * 16, 12, line, false));
+      }
+      pages.push({ ops: docOps, image: img });
+      ops = keepOps;
+    });
+
+    // Assemble the PDF with byte accurate offsets.
+    const enc = new TextEncoder();
+    const objects = [];
+    const add = (body) => { objects.push(body); return objects.length; };
+    const fontId = add(enc.encode("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"));
+    const boldId = add(enc.encode("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>"));
+    const pageIds = [];
+    const pageObjectIndexes = [];
+    pages.forEach((page, pageIndex) => {
+      const footer = "BT /F1 9 Tf 0.45 0.52 0.60 rg " + M + " 34 Td (Easy Hiring Pakistan, private office record, page " +
+        (pageIndex + 1) + " of " + pages.length + ") Tj ET";
+      let content = page.ops.join("\n") + "\n" + footer;
+      let resources = "<< /Font << /F1 " + fontId + " 0 R /F2 " + boldId + " 0 R >> >>";
+      if (page.image) {
+        const img = page.image;
+        const maxW = W - M * 2, maxH = H - 190;
+        const scale = Math.min(maxW / img.width, maxH / img.height);
+        const dw = img.width * scale, dh = img.height * scale;
+        const dx = (W - dw) / 2, dy = 64 + (maxH - dh) / 2;
+        const head = enc.encode("<< /Type /XObject /Subtype /Image /Width " + img.width + " /Height " + img.height +
+          " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + img.bytes.length + " >>\nstream\n");
+        const tail = enc.encode("\nendstream");
+        const body = new Uint8Array(head.length + img.bytes.length + tail.length);
+        body.set(head, 0); body.set(img.bytes, head.length); body.set(tail, head.length + img.bytes.length);
+        const imageId = add(body);
+        content += "\nq " + dw.toFixed(1) + " 0 0 " + dh.toFixed(1) + " " + dx.toFixed(1) + " " + dy.toFixed(1) + " cm /Im1 Do Q";
+        resources = "<< /Font << /F1 " + fontId + " 0 R /F2 " + boldId + " 0 R >> /XObject << /Im1 " + imageId + " 0 R >> >>";
+      }
+      const stream = enc.encode(content);
+      const contentHead = enc.encode("<< /Length " + stream.length + " >>\nstream\n");
+      const contentTail = enc.encode("\nendstream");
+      const contentBody = new Uint8Array(contentHead.length + stream.length + contentTail.length);
+      contentBody.set(contentHead, 0); contentBody.set(stream, contentHead.length);
+      contentBody.set(contentTail, contentHead.length + stream.length);
+      const contentId = add(contentBody);
+      pageObjectIndexes.push(objects.length);
+      pageIds.push(add(enc.encode("<< /Type /Page /Parent PAGES_ID 0 R /MediaBox [0 0 " + W + " " + H +
+        "] /Contents " + contentId + " 0 R /Resources " + resources + " >>")));
+    });
+    const pagesId = add(enc.encode("<< /Type /Pages /Kids [" + pageIds.map((id) => id + " 0 R").join(" ") + "] /Count " + pageIds.length + " >>"));
+    pageObjectIndexes.forEach((i) => {
+      objects[i] = enc.encode(new TextDecoder().decode(objects[i]).replace("PAGES_ID", pagesId));
+    });
+    const catalogId = add(enc.encode("<< /Type /Catalog /Pages " + pagesId + " 0 R >>"));
+    const chunks = [enc.encode("%PDF-1.4\n")];
+    let length = chunks[0].length;
     const offsets = [0];
-    objects.forEach((body, i) => { offsets.push(pdf.length); pdf += (i + 1) + " 0 obj\n" + body + "\nendobj\n"; });
-    const xref = pdf.length;
-    pdf += "xref\n0 " + (objects.length + 1) + "\n0000000000 65535 f \n" + offsets.slice(1).map((o) => String(o).padStart(10, "0") + " 00000 n ").join("\n") + "\n";
-    pdf += "trailer\n<< /Size " + (objects.length + 1) + " /Root " + catalogId + " 0 R >>\nstartxref\n" + xref + "\n%%EOF";
-    const url = URL.createObjectURL(new Blob([pdf], { type: "application/pdf" }));
+    objects.forEach((body, i) => {
+      offsets.push(length);
+      const head = enc.encode((i + 1) + " 0 obj\n");
+      const tail = enc.encode("\nendobj\n");
+      chunks.push(head, body, tail);
+      length += head.length + body.length + tail.length;
+    });
+    const xref = length;
+    chunks.push(enc.encode("xref\n0 " + (objects.length + 1) + "\n0000000000 65535 f \n" +
+      offsets.slice(1).map((o) => String(o).padStart(10, "0") + " 00000 n ").join("\n") +
+      "\ntrailer\n<< /Size " + (objects.length + 1) + " /Root " + catalogId + " 0 R >>\nstartxref\n" + xref + "\n%%EOF"));
+    const url = URL.createObjectURL(new Blob(chunks, { type: "application/pdf" }));
     const a = document.createElement("a");
     a.href = url;
     a.download = "easy-hiring-" + kind + "-" + String(titleFor(row, kind)).replace(/[^a-z0-9]+/gi, "-").toLowerCase() + ".pdf";
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
+    statusEl.textContent = "PDF downloaded with complete details" + (docs.length ? " and " + docs.length + " document page" + (docs.length > 1 ? "s" : "") : "") + ".";
   }
   adminDashboard.addEventListener("click", async (event) => {
     const save = event.target.closest("[data-save]");
@@ -950,7 +1171,9 @@ if (adminDashboard) {
         render();
       } else if (pdf) {
         const [kind, index] = pdf.dataset.pdf.split(":");
-        downloadPdf(kind === "client" ? clients[index] : staff[index], kind);
+        pdf.disabled = true;
+        await downloadPdf(kind === "client" ? clients[index] : staff[index], kind);
+        pdf.disabled = false;
       } else if (doc) {
         const [index, docIndex] = doc.dataset.doc.split(":");
         const path = docPaths(staff[index])[docIndex].path;
@@ -999,7 +1222,7 @@ if (accountDashboard) {
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const label = (k) => k.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
   function card(row, kind) {
-    const skip = new Set(["id", "client_id", "applicant_id", "requirement_id", "documents", "document_path", "status", "created_at", "updated_at", "cnic", "date_of_birth"]);
+    const skip = new Set(["id", "client_id", "applicant_id", "requirement_id", "documents", "document_path", "status", "created_at", "updated_at", "cnic", "date_of_birth", "guarantor_phone", "location_latitude", "location_longitude", "location_accuracy", "location_captured_at"]);
     const fields = Object.entries(row).filter(([k, v]) => !skip.has(k) && v != null && v !== "")
       .filter(([k]) => !(k === "employment_type" && row.duty_type))
       .filter(([k]) => !((k === "salary_min" || k === "salary_max") && row.offered_salary))
@@ -1058,7 +1281,7 @@ if (accountDashboard) {
     return String(text || "")
       .split(/\n+/)
       .map((line) => line.trim())
-      .filter((line) => line && !/^(qualifications|father or spouse name|guardian name|age|city|area|mobile|phone|email|cnic|date of birth)\s*:/i.test(line))
+      .filter((line) => line && !/^(qualifications|father or spouse name|guardian name|age|city|area|mobile|phone|email|cnic|date of birth|guarantor name|guarantor relation|guarantor phone|location latitude|location longitude|location accuracy metres|location captured at)\s*:/i.test(line))
       .join(" ")
       .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "")
       .replace(/\b\d{5}-\d{7}-\d\b/g, "")
