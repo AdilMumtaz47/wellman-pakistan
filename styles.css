@@ -93,3 +93,11 @@ button[aria-busy="true"]::after{content:"";display:inline-block;width:16px;heigh
 .menu-btn{align-self:center;justify-content:center;line-height:1;margin-top:0;margin-bottom:0;transform:none}
 @media(max-width:1240px){.logo-lockup{height:56px}.menu-btn{height:48px;min-height:48px;padding-top:0;padding-bottom:0}}
 @media(max-width:680px){.logo-lockup{height:50px}.bar img{height:50px;width:50px}.menu-btn{height:48px;min-height:48px;padding:0 15px}}
+/* Staff profile filters Dec 25 */
+.staff-filters{background:#fff;border:1px solid #dbeafe;border-radius:22px;padding:20px;margin:24px 0;box-shadow:0 14px 34px rgba(8,47,77,.08)}
+.staff-filters h2{margin:0 0 6px;font-size:24px}.staff-filters p{margin:0 0 14px;color:#587086}
+.staff-filter-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.staff-filter-grid label{margin:0;font-weight:900;color:#082f4d}.staff-filter-grid select{width:100%;margin-top:7px}
+.staff-filter-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:16px}.staff-filter-actions .btn{border:0;cursor:pointer;font:inherit}.staff-filter-count{font-weight:900;color:#075985}
+.category-staff{margin-top:34px}.category-staff .grid,.staff-results-grid{margin-top:18px}
+@media(max-width:900px){.staff-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:680px){.staff-filters{padding:17px;border-radius:19px}.staff-filter-grid{grid-template-columns:1fr}.staff-filter-grid select{font-size:16px;min-height:54px}.staff-filter-actions{display:grid}.staff-filter-actions .btn{width:100%;min-height:54px}.staff-filter-count{text-align:center}}

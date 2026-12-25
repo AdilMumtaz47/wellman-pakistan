@@ -130,7 +130,7 @@ async function saveProfile(supabase, user, role, forceRole) {
 }
 function safeNext() {
   const next = new URLSearchParams(window.location.search).get("next");
-  return next === "hire" || next === "apply" || next === "admin" || next === "account" ? next : "";
+  return next === "hire" || next === "apply" || next === "admin" || next === "account" || next === "worker-profiles" || /^categories\/[a-z-]+$/.test(next || "") ? next : "";
 }
 function formPath(kindOrRole) {
   return kindOrRole === "staff" || kindOrRole === "apply" ? "../apply/" : "../hire/";
@@ -1345,70 +1345,162 @@ if (accountDashboard) {
 }
 
 
-// Public approved staff display for the homepage slider and the Staff
-// Profiles page. Reads only the safe public view, which returns
-// approved staff with name, role, city, age, qualifications, cleaned
-// experience, expected salary and verified badge state. CNIC, phone,
-// email, date of birth, guardian name, area and documents are never
-// requested here. If the view is not ready yet or no profile is
-// approved, the example cards already on the page stay as they are.
+// Public approved staff display for the homepage slider, Staff
+// Profiles filters and category pages. Reads only the safe public
+// view. Private details are never requested here.
 (function publicStaffDisplay() {
   const track = document.getElementById("home-staff-track");
   const grid = document.getElementById("public-staff-grid");
-  if ((!track && !grid) || !configured) return;
-  const esc = (v) => String(v == null ? "" : v).replace(/[&<>\"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const categoryBox = document.querySelector("[data-staff-category]");
+  const categoryGrid = document.getElementById("category-staff-grid");
+  if ((!track && !grid && !categoryGrid) || !configured) return;
+  const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const norm = (v) => String(v || "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
+  const aliases = {
+    "nursing": ["nursing staff", "nurse", "nursing"],
+    "patient-attendant": ["patient attendants", "patient attendant", "attendant"],
+    "elder-care": ["elder care", "elderly care"],
+    "maid": ["house maids", "house maid", "maid", "housemaid"],
+    "babysitter": ["babysitter and nannies", "babysitter and nanny", "babysitter", "nanny", "nannies"],
+    "cook": ["chef and cook", "chef", "cook", "house cook"],
+    "batman": ["batman and helper", "batman", "helper"],
+    "driver": ["driver"],
+    "security-guards": ["security guards", "security guard", "watchman"],
+    "office-staff": ["office staff", "receptionist", "data entry operator", "office boy", "sweeper", "graphic designer"]
+  };
+  function categoryMatches(row, slug) {
+    if (!slug) return true;
+    const role = norm(row.role_applied);
+    return (aliases[slug] || []).some((x) => role === norm(x) || role.includes(norm(x)));
+  }
+  function rangeMatches(value, range) {
+    if (!range) return true;
+    const n = Number(String(value == null ? "" : value).replace(/[^0-9.]/g, ""));
+    if (!Number.isFinite(n) || n <= 0) return false;
+    const parts = range.split("-");
+    const min = Number(parts[0] || 0);
+    const max = parts[1] ? Number(parts[1]) : Infinity;
+    return n >= min && n <= max;
+  }
   function cleanExperience(text) {
-    return String(text || "")
-      .split(/\n+/)
-      .map((line) => line.trim())
+    return String(text || "").split(/\n+/).map((line) => line.trim())
       .filter((line) => line && !/^(qualifications|father or spouse name|guardian name|age|city|area|mobile|phone|email|cnic|date of birth|guarantor name|guarantor relation|guarantor phone|location latitude|location longitude|location accuracy metres|location captured at)\s*:/i.test(line))
-      .join(" ")
-      .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "")
-      .replace(/\b\d{5}-\d{7}-\d\b/g, "")
-      .replace(/\+?\d[\d\s-]{8,}\d/g, "")
-      .replace(/\s{2,}/g, " ")
-      .trim()
-      .slice(0, 280);
+      .join(" ").replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "")
+      .replace(/\b\d{5}-\d{7}-\d\b/g, "").replace(/\+?\d[\d\s-]{8,}\d/g, "")
+      .replace(/\s{2,}/g, " ").trim().slice(0, 280);
   }
   function card(row, dup) {
     const name = row.full_name || "Approved staff profile";
     const role = row.role_applied || "Staff";
-    const exp = cleanExperience(row.experience);
-    const badge = row.verified_badge
-      ? '<span class="badge verified">&#10003; Verified Staff</span>'
-      : '<span class="badge approved">Approved profile</span>';
-    const lines = [
-      ["Role", role],
-      ["City", row.city],
-      ["Age", row.age],
-      ["Qualifications", row.qualifications],
-      ["Experience", exp],
-      ["Expected salary", row.expected_salary ? "Rs " + Number(row.expected_salary).toLocaleString("en-PK") : ""]
-    ].filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== "");
+    const badge = row.verified_badge ? '<span class="badge verified">&#10003; Verified Staff</span>' : '<span class="badge approved">Approved profile</span>';
+    const salary = Number(String(row.expected_salary || "").replace(/[^0-9.]/g, ""));
+    const lines = [["Role", role], ["City", row.city], ["Age", row.age], ["Qualifications", row.qualifications], ["Experience", cleanExperience(row.experience)], ["Expected salary", salary ? "Rs " + salary.toLocaleString("en-PK") : ""]]
+      .filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== "");
     const waText = encodeURIComponent("Assalamualaikum, I want to select the " + role + " profile of " + name + " from Easy Hiring Pakistan. Please share details through your office.");
-    return '<article class="card job-card public-staff-card' + (dup ? " dup" : "") + '"' + (dup ? ' aria-hidden="true"' : "") + '>' + badge +
-      "<h3>" + esc(name) + "</h3><p>" +
+    return '<article class="card job-card public-staff-card' + (dup ? " dup" : "") + '"' + (dup ? ' aria-hidden="true"' : "") + '>' + badge + "<h3>" + esc(name) + "</h3><p>" +
       lines.map(([k, v]) => "<strong>" + esc(k) + "</strong> " + esc(v)).join("<br>") +
-      "</p><p>Contact details stay protected. Select this profile and our office will guide the next step.</p>" +
-      '<p><a class="btn" href="https://wa.me/923215252052?text=' + waText + '"' + (dup ? ' tabindex="-1"' : "") + ">Select This Profile on WhatsApp</a></p></article>";
+      '</p><p>Contact details stay protected. Select this profile and our office will guide the next step.</p><p><a class="btn" href="https://wa.me/923215252052?text=' + waText + '"' + (dup ? ' tabindex="-1"' : "") + '>Select This Profile on WhatsApp</a></p></article>';
   }
-  const url = config.url + "/rest/v1/public_staff_profiles?select=id,full_name,role_applied,city,age,qualifications,experience,expected_salary,verified_badge,created_at&order=created_at.desc&limit=24";
-  fetch(url, { headers: { apikey: config.anonKey, Authorization: "Bearer " + config.anonKey } })
+  function emptyCard(title, text) {
+    return '<div class="card"><span class="badge approved">No matching profile yet</span><h3>' + esc(title) + '</h3><p>' + esc(text) + '</p><p><a class="btn" href="https://wa.me/923215252052?text=' + encodeURIComponent("Assalamualaikum, I am looking for staff through Easy Hiring Pakistan. Please guide me about available approved profiles.") + '">Ask Our Office on WhatsApp</a></p></div>';
+  }
+  function signUpPrompt(role) {
+    const isCategory = Boolean(categoryGrid);
+    const prefix = isCategory ? "../../" : "../";
+    const next = isCategory && categoryBox ? "categories/" + categoryBox.getAttribute("data-staff-category") : "worker-profiles";
+    const title = role === "staff" ? "Client sign in is needed for staff filters" : "Sign up as a client to filter staff";
+    const text = role === "staff"
+      ? "You are signed in with a staff account. Staff profile filters are for clients, so please sign in with a client account to search approved staff by category, salary, age and city."
+      : "Approved staff filters are for signed in clients. Please sign up first as a client, then sign in with the same account to search by category, salary, age and city.";
+    return '<div class="card"><span class="badge approved">Client account needed</span><h3>' + esc(title) + '</h3><p>' + esc(text) + '</p><p><a class="btn" href="' + prefix + 'sign-up/?next=' + encodeURIComponent(next) + '&role=client">Sign Up as Client</a> <a class="btn alt" href="' + prefix + 'sign-in/?next=' + encodeURIComponent(next) + '&role=client">Sign In</a></p></div>';
+  }
+  async function clientAccess() {
+    if (!grid && !categoryGrid) return { allowed: true, role: "" };
+    try {
+      const supabase = await getClient();
+      const user = supabase ? await currentUser(supabase) : null;
+      if (!user) return { allowed: false, role: "" };
+      let role = "";
+      try {
+        const { data } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
+        role = data && data.role;
+      } catch (error) {}
+      if (!role) role = user.user_metadata && user.user_metadata.role;
+      return { allowed: role === "client" || role === "admin", role: role || "" };
+    } catch (error) {
+      return { allowed: false, role: "" };
+    }
+  }
+  const url = config.url + "/rest/v1/public_staff_profiles?select=id,full_name,role_applied,city,age,qualifications,experience,expected_salary,verified_badge,created_at&order=created_at.desc&limit=100";
+  clientAccess().then((access) => {
+    if (!access.allowed) {
+      if (grid) {
+        grid.innerHTML = signUpPrompt(access.role);
+        document.querySelectorAll(".staff-filters select, .staff-filters button").forEach((el) => { el.disabled = true; });
+        const count = document.getElementById("staff-filter-count");
+        if (count) count.textContent = "Sign up as a client to use filters";
+        const note = document.getElementById("public-staff-note");
+        if (note) note.textContent = "Staff filters are available to signed in clients only. Please sign up first, then sign in with the same client account.";
+      }
+      if (categoryGrid) {
+        categoryGrid.innerHTML = signUpPrompt(access.role);
+        const note = document.getElementById("category-staff-note");
+        if (note) note.textContent = "Approved staff in this category are available to signed in clients only. Please sign up first, then sign in with the same client account.";
+      }
+      return;
+    }
+    return fetch(url, { headers: { apikey: config.anonKey, Authorization: "Bearer " + config.anonKey } })
     .then((res) => (res.ok ? res.json() : []))
     .then((rows) => {
-      if (!Array.isArray(rows) || !rows.length) return;
-      if (track) {
+      rows = Array.isArray(rows) ? rows : [];
+      if (track && rows.length) {
         track.innerHTML = rows.map((r) => card(r, false)).join("") + rows.map((r) => card(r, true)).join("");
         const note = document.getElementById("home-staff-note");
         if (note) note.textContent = "Approved staff profiles from our office are shown here. A green Verified Staff badge means our office completed verification. A yellow Approved profile badge means the profile is approved and the Verified badge has not been added yet. Contact details stay protected and selection happens through our office.";
       }
       if (grid) {
-        grid.innerHTML = rows.map((r) => card(r, false)).join("");
-        const note = document.getElementById("public-staff-note");
-        if (note) note.textContent = "Approved staff profiles are shown here with safe public details only. A green Verified Staff badge means our office completed verification. A yellow Approved profile badge means the profile is approved and the Verified badge has not been added yet. Phone numbers and home addresses stay protected.";
+        const fields = {
+          category: document.getElementById("staff-filter-category"),
+          salary: document.getElementById("staff-filter-salary"),
+          age: document.getElementById("staff-filter-age"),
+          city: document.getElementById("staff-filter-city")
+        };
+        const count = document.getElementById("staff-filter-count");
+        const clear = document.getElementById("staff-filter-clear");
+        const params = new URLSearchParams(window.location.search);
+        if (fields.category && params.get("category")) fields.category.value = params.get("category");
+        if (fields.city && params.get("city")) fields.city.value = params.get("city");
+        function render() {
+          const matched = rows.filter((row) =>
+            categoryMatches(row, fields.category && fields.category.value) &&
+            rangeMatches(row.expected_salary, fields.salary && fields.salary.value) &&
+            rangeMatches(row.age, fields.age && fields.age.value) &&
+            (!(fields.city && fields.city.value) || norm(row.city) === norm(fields.city.value))
+          );
+          grid.innerHTML = matched.length ? matched.map((r) => card(r, false)).join("") : emptyCard("No approved profile matches these filters", "Try a wider salary range, another age group or another city. Our office may also have suitable staff who are not shown here yet.");
+          if (count) count.textContent = matched.length + (matched.length === 1 ? " approved profile found" : " approved profiles found");
+          const note = document.getElementById("public-staff-note");
+          if (note) note.textContent = "Approved staff profiles are shown here with safe public details only. Green means Verified Staff. Yellow means approved and the Verified badge has not been added yet. Phone numbers and home addresses stay protected.";
+        }
+        Object.values(fields).forEach((el) => { if (el) el.addEventListener("change", render); });
+        if (clear) clear.addEventListener("click", () => { Object.values(fields).forEach((el) => { if (el) el.value = ""; }); render(); });
+        render();
+      }
+      if (categoryGrid && categoryBox) {
+        const slug = categoryBox.getAttribute("data-staff-category");
+        const name = categoryBox.getAttribute("data-staff-category-name") || "staff";
+        const matched = rows.filter((row) => categoryMatches(row, slug));
+        categoryGrid.innerHTML = matched.length ? matched.map((r) => card(r, false)).join("") : emptyCard("No approved " + name + " profile is shown yet", "Our office may have suitable " + name.toLowerCase() + " available after matching. Ask on WhatsApp or filter all approved staff profiles.");
+        const note = document.getElementById("category-staff-note");
+        if (note) note.textContent = matched.length ? matched.length + " approved " + name + (matched.length === 1 ? " profile is" : " profiles are") + " shown here with safe public details only. Green means Verified Staff. Yellow means approved and the Verified badge has not been added yet." : "No approved " + name + " profile is shown here yet. Availability is through our office subject to matching.";
       }
     })
-    .catch(() => {});
+    .catch(() => {
+      const count = document.getElementById("staff-filter-count");
+      if (count) count.textContent = "Profiles could not load. Please refresh or ask our office.";
+      if (categoryGrid) categoryGrid.innerHTML = emptyCard("Profiles could not load", "Please refresh this page or ask our office on WhatsApp.");
+    });
+  });
 })();
 
 // Public client job display for the homepage slider and the New Jobs
