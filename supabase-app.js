@@ -777,7 +777,7 @@ if (adminDashboard) {
     return row.full_name || p.full_name || row.title || row.role_needed || row.role_applied || (kind === "client" ? "Client requirement" : "Staff application");
   }
   function fieldsFor(row, kind) {
-    const skip = new Set(["id", "client_id", "applicant_id", "requirement_id", "documents", "document_path", "status", "created_at", "updated_at"]);
+    const skip = new Set(["id", "client_id", "applicant_id", "requirement_id", "documents", "document_path", "status", "created_at", "updated_at", "verified_badge"]);
     const fields = Object.entries(row).filter(([k, v]) => !skip.has(k) && show(v)).map(([k, v]) => [label(k), show(v)]);
     const p = profileFor(row, kind);
     [["Account name", p.full_name], ["Account email", p.email], ["Account phone", p.phone], ["Account city", p.city], ["Account area", p.area]]
@@ -797,6 +797,7 @@ if (adminDashboard) {
     return '<article class="admin-card"><div class="admin-card-head"><div><h3>' + esc(titleFor(row, kind)) + '</h3><p class="admin-meta">' + esc([row.role_needed || row.role_applied, row.city, when].filter(Boolean).join(" | ")) + '</p></div><span class="admin-badge">' + esc(label(status)) + '</span></div>' +
       '<div class="admin-fields">' + fieldsFor(row, kind).map(([k, v]) => '<div class="admin-field"><strong>' + esc(k) + "</strong><span>" + esc(v) + "</span></div>").join("") + "</div>" +
       '<div class="admin-actions"><label>Status <select data-status="' + kind + ":" + index + '">' + options + '</select></label>' +
+      (kind === "staff" ? '<label class="admin-verified"><input type="checkbox" data-verified="staff:' + index + '"' + (row.verified_badge ? " checked" : "") + '> Verified badge on main display</label>' : "") +
       '<button type="button" data-save="' + kind + ":" + index + '">Save status</button>' +
       '<button type="button" data-pdf="' + kind + ":" + index + '">Download PDF summary</button>' + docButtons + "</div></article>";
   }
@@ -881,12 +882,21 @@ if (adminDashboard) {
         const row = kind === "client" ? clients[index] : staff[index];
         const table = kind === "client" ? "client_requirements" : "staff_applications";
         const value = adminDashboard.querySelector('[data-status="' + kind + ":" + index + '"]').value;
+        const verifiedEl = kind === "staff" ? adminDashboard.querySelector('[data-verified="staff:' + index + '"]') : null;
+        const verified = verifiedEl ? verifiedEl.checked : false;
         save.disabled = true;
-        const { data: updatedRows, error } = await supabase.from(table).update({ status: value }).eq("id", row.id).select("id");
-        if (error) throw error;
-        if (!updatedRows || !updatedRows.length) throw new Error("Status could not be saved for this record.");
+        const payload = kind === "staff" ? { status: value, verified_badge: verified } : { status: value };
+        let result = await supabase.from(table).update(payload).eq("id", row.id).select("id");
+        let badgeNote = "";
+        if (result.error && kind === "staff" && unknownColumn(result.error) === "verified_badge") {
+          result = await supabase.from(table).update({ status: value }).eq("id", row.id).select("id");
+          badgeNote = " Verified badge option needs the database update before it can save.";
+        }
+        if (result.error) throw result.error;
+        if (!result.data || !result.data.length) throw new Error("Status could not be saved for this record.");
         row.status = value;
-        statusEl.textContent = "Status saved as " + label(value) + ".";
+        if (kind === "staff" && !badgeNote) row.verified_badge = verified;
+        statusEl.textContent = "Status saved as " + label(value) + "." + (kind === "staff" && value === "approved" ? " This profile now shows on the main display." : "") + badgeNote;
         render();
       } else if (pdf) {
         const [kind, index] = pdf.dataset.pdf.split(":");
@@ -974,3 +984,70 @@ if (accountDashboard) {
     }
   })();
 }
+
+
+// Public approved staff display for the homepage slider and the Staff
+// Profiles page. Reads only the safe public view, which returns
+// approved staff with name, role, city, age, qualifications, cleaned
+// experience, expected salary and verified badge state. CNIC, phone,
+// email, date of birth, guardian name, area and documents are never
+// requested here. If the view is not ready yet or no profile is
+// approved, the example cards already on the page stay as they are.
+(function publicStaffDisplay() {
+  const track = document.getElementById("home-staff-track");
+  const grid = document.getElementById("public-staff-grid");
+  if ((!track && !grid) || !configured) return;
+  const esc = (v) => String(v == null ? "" : v).replace(/[&<>\"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  function cleanExperience(text) {
+    return String(text || "")
+      .split(/\n+/)
+      .map((line) => line.trim())
+      .filter((line) => line && !/^(qualifications|father or spouse name|guardian name|age|city|area|mobile|phone|email|cnic|date of birth)\s*:/i.test(line))
+      .join(" ")
+      .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "")
+      .replace(/\b\d{5}-\d{7}-\d\b/g, "")
+      .replace(/\+?\d[\d\s-]{8,}\d/g, "")
+      .replace(/\s{2,}/g, " ")
+      .trim()
+      .slice(0, 280);
+  }
+  function card(row, dup) {
+    const name = row.full_name || "Approved staff profile";
+    const role = row.role_applied || "Staff";
+    const exp = cleanExperience(row.experience);
+    const badge = row.verified_badge
+      ? '<span class="badge verified">&#10003; Verified Staff</span>'
+      : '<span class="badge approved">Approved profile</span>';
+    const lines = [
+      ["Role", role],
+      ["City", row.city],
+      ["Age", row.age],
+      ["Qualifications", row.qualifications],
+      ["Experience", exp],
+      ["Expected salary", row.expected_salary ? "Rs " + Number(row.expected_salary).toLocaleString("en-PK") : ""]
+    ].filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== "");
+    const waText = encodeURIComponent("Assalamualaikum, I want to select the " + role + " profile of " + name + " from Easy Hiring Pakistan. Please share details through your office.");
+    return '<article class="card job-card public-staff-card' + (dup ? " dup" : "") + '"' + (dup ? ' aria-hidden="true"' : "") + '>' + badge +
+      "<h3>" + esc(name) + "</h3><p>" +
+      lines.map(([k, v]) => "<strong>" + esc(k) + "</strong> " + esc(v)).join("<br>") +
+      "</p><p>Contact details stay protected. Select this profile and our office will guide the next step.</p>" +
+      '<p><a class="btn" href="https://wa.me/923215252052?text=' + waText + '"' + (dup ? ' tabindex="-1"' : "") + ">Select This Profile on WhatsApp</a></p></article>";
+  }
+  const url = config.url + "/rest/v1/public_staff_profiles?select=id,full_name,role_applied,city,age,qualifications,experience,expected_salary,verified_badge,created_at&order=created_at.desc&limit=24";
+  fetch(url, { headers: { apikey: config.anonKey, Authorization: "Bearer " + config.anonKey } })
+    .then((res) => (res.ok ? res.json() : []))
+    .then((rows) => {
+      if (!Array.isArray(rows) || !rows.length) return;
+      if (track) {
+        track.innerHTML = rows.map((r) => card(r, false)).join("") + rows.map((r) => card(r, true)).join("");
+        const note = document.getElementById("home-staff-note");
+        if (note) note.textContent = "Approved staff profiles from our office are shown here. A green Verified Staff badge means our office completed verification. Contact details stay protected and selection happens through our office.";
+      }
+      if (grid) {
+        grid.innerHTML = rows.map((r) => card(r, false)).join("");
+        const note = document.getElementById("public-staff-note");
+        if (note) note.textContent = "Approved staff profiles are shown here with safe public details only. A green Verified Staff badge means our office completed verification. Phone numbers and home addresses stay protected.";
+      }
+    })
+    .catch(() => {});
+})();
