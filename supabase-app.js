@@ -320,7 +320,7 @@ async function savePhaseForm(supabase, user, kind, editId, existingDocs) {
       start_date: val("start_date") || undefined,
       phone: val("phone"),
       email: val("email"),
-      status: "new"
+      status: "open"
     };
     if (editId) return updateRow(supabase, "client_requirements", editId, "client_id", user.id, payload);
     return writeRow(supabase, "client_requirements", payload, false);
@@ -343,7 +343,7 @@ async function savePhaseForm(supabase, user, kind, editId, existingDocs) {
       "City: " + val("city"), "Area: " + val("area"), "Mobile: " + val("phone"),
       "Email: " + val("email")].join("\n"),
     expected_salary: numberOrNull(val("expected_salary")),
-    status: "new"
+    status: "pending"
   };
   // Save the application row first, then upload documents, then attach
   // the document paths. If an upload fails the office still sees the
@@ -747,7 +747,7 @@ if (adminDashboard) {
   let clients = [];
   let staff = [];
   let profiles = {};
-  const STATUSES = ["new", "pending", "reviewing", "contacted", "shortlisted", "approved", "rejected", "placed", "closed"];
+  const STATUSES = { client: ["open", "pending", "reviewing", "contacted", "shortlisted", "matched", "placed", "closed"], staff: ["pending", "reviewing", "contacted", "shortlisted", "approved", "rejected", "placed", "closed"] };
   const DOC_LABELS = { cnic_front: "CNIC front", cnic_back: "CNIC back", photo: "Photo", driving_licence: "Driving licence", police_certificate: "Police character certificate" };
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const label = (k) => k.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
@@ -789,8 +789,8 @@ if (adminDashboard) {
     return JSON.stringify(row).toLowerCase().includes(q) || JSON.stringify(profileFor(row, kind)).toLowerCase().includes(q);
   }
   function card(row, kind, index) {
-    const status = row.status || "new";
-    const options = [...new Set([status, ...STATUSES])].map((s) => '<option value="' + esc(s) + '"' + (s === status ? " selected" : "") + ">" + esc(label(s)) + "</option>").join("");
+    const status = row.status || (kind === "client" ? "open" : "pending");
+    const options = [...new Set([status, ...(STATUSES[kind] || STATUSES.staff)])].map((s) => '<option value="' + esc(s) + '"' + (s === status ? " selected" : "") + ">" + esc(label(s)) + "</option>").join("");
     const when = row.created_at ? new Date(row.created_at).toLocaleString() : "";
     const docs = docPaths(row);
     const docButtons = docs.map((d, i) => '<button type="button" class="admin-doc" data-doc="' + index + ":" + i + '">Open ' + esc(d.name) + "</button>").join("");
@@ -808,7 +808,7 @@ if (adminDashboard) {
     document.getElementById("admin-staff").innerHTML = s.length ? s.map(([r, i]) => card(r, "staff", i)).join("") : '<div class="admin-empty">No staff applications found.</div>';
     document.getElementById("admin-client-count").textContent = clients.length;
     document.getElementById("admin-staff-count").textContent = staff.length;
-    document.getElementById("admin-new-count").textContent = [...clients, ...staff].filter((r) => ["new", "pending", ""].includes(r.status || "")).length;
+    document.getElementById("admin-new-count").textContent = [...clients, ...staff].filter((r) => ["new", "open", "pending", ""].includes(r.status || "")).length;
   }
   async function load() {
     statusEl.hidden = false;
@@ -833,7 +833,7 @@ if (adminDashboard) {
     return String(text).replace(/[^\x20-\x7E]/g, " ").replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
   }
   function downloadPdf(row, kind) {
-    const lines = ["Easy Hiring Pakistan", kind === "client" ? "Client Requirement Summary" : "Staff Application Summary", titleFor(row, kind), "Status: " + (row.status || "new"), "Submitted: " + (row.created_at || ""), ""];
+    const lines = ["Easy Hiring Pakistan", kind === "client" ? "Client Requirement Summary" : "Staff Application Summary", titleFor(row, kind), "Status: " + (row.status || (kind === "client" ? "open" : "pending")), "Submitted: " + (row.created_at || ""), ""];
     fieldsFor(row, kind).forEach(([k, v]) => lines.push(k + ": " + v));
     const docs = docPaths(row);
     if (docs.length) { lines.push("", "Documents in private office storage:"); docs.forEach((d) => lines.push(d.name + ": " + d.path.split("/").pop())); }
@@ -945,7 +945,7 @@ if (accountDashboard) {
     const title = row.title || row.role_needed || row.role_applied || (kind === "client" ? "Staff requirement" : "Job application");
     const when = row.created_at ? new Date(row.created_at).toLocaleString() : "";
     const edit = kind === "client" ? "../hire/?edit=" + encodeURIComponent(row.id) : "../apply/?edit=" + encodeURIComponent(row.id);
-    return '<article class="admin-card"><div class="admin-card-head"><div><h3>' + esc(title) + '</h3><p class="admin-meta">Submitted ' + esc(when) + '</p></div><span class="admin-badge">' + esc(label(row.status || "new")) + '</span></div><div class="admin-fields">' + fields + '</div><div class="admin-actions"><a class="admin-doc" href="' + edit + '">Edit and resubmit</a></div></article>';
+    return '<article class="admin-card"><div class="admin-card-head"><div><h3>' + esc(title) + '</h3><p class="admin-meta">Submitted ' + esc(when) + '</p></div><span class="admin-badge">' + esc(label(row.status || "pending")) + '</span></div><div class="admin-fields">' + fields + '</div><div class="admin-actions"><a class="admin-doc" href="' + edit + '">Edit and resubmit</a></div></article>';
   }
   (async () => {
     try {
