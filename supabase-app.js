@@ -792,14 +792,19 @@ if (adminDashboard) {
     const status = row.status || (kind === "client" ? "open" : "pending");
     const options = [...new Set([status, ...(STATUSES[kind] || STATUSES.staff)])].map((s) => '<option value="' + esc(s) + '"' + (s === status ? " selected" : "") + ">" + esc(label(s)) + "</option>").join("");
     const when = row.created_at ? new Date(row.created_at).toLocaleString() : "";
+    const adminBadgeClass = kind === "staff" && status === "approved" ? (row.verified_badge ? " verified" : " approved-unverified") : "";
     const docs = docPaths(row);
     const docButtons = docs.map((d, i) => '<button type="button" class="admin-doc" data-doc="' + index + ":" + i + '">Open ' + esc(d.name) + "</button>").join("");
-    return '<article class="admin-card"><div class="admin-card-head"><div><h3>' + esc(titleFor(row, kind)) + '</h3><p class="admin-meta">' + esc([row.role_needed || row.role_applied, row.city, when].filter(Boolean).join(" | ")) + '</p></div><span class="admin-badge">' + esc(label(status)) + '</span></div>' +
+    return '<article class="admin-card"><div class="admin-card-head"><div><h3>' + esc(titleFor(row, kind)) + '</h3><p class="admin-meta">' + esc([row.role_needed || row.role_applied, row.city, when].filter(Boolean).join(" | ")) + '</p></div><span class="admin-badge' + adminBadgeClass + '">' + esc(label(status)) + '</span></div>' +
       '<div class="admin-fields">' + fieldsFor(row, kind).map(([k, v]) => '<div class="admin-field"><strong>' + esc(k) + "</strong><span>" + esc(v) + "</span></div>").join("") + "</div>" +
       '<div class="admin-actions"><label>Status <select data-status="' + kind + ":" + index + '">' + options + '</select></label>' +
-      (kind === "staff" ? '<label class="admin-verified"><input type="checkbox" data-verified="staff:' + index + '"' + (row.verified_badge ? " checked" : "") + '> Verified badge on main display</label>' : "") +
-      '<button type="button" data-save="' + kind + ":" + index + '">Save status</button>' +
-      '<button type="button" data-pdf="' + kind + ":" + index + '">Download PDF summary</button>' + docButtons + "</div></article>";
+      (kind === "staff" ? '<label class="admin-verified"><input type="checkbox" data-verified="staff:' + index + '"' + (row.verified_badge ? " checked" : "") + '> Green Verified badge on main display</label>' : "") +
+      '<button type="button" data-save="' + kind + ":" + index + '">' + (kind === "staff" ? "Save status and badge" : "Save status") + "</button>" +
+      '<button type="button" data-pdf="' + kind + ":" + index + '">Download PDF summary</button>' + docButtons +
+      (kind === "staff"
+        ? '<p class="admin-save-help"><strong>How to use Save status and badge.</strong> Choose the status first. Tick the green Verified badge box only when verification is complete. Then press Save status and badge. Approved profiles show on the main display. With the box ticked the public badge is green. Without the tick the public badge is yellow and says Approved profile. Nothing changes until you press save.</p>'
+        : '<p class="admin-save-help"><strong>How to use Save status.</strong> Choose the status first, then press Save status. Nothing changes until you press save.</p>') +
+      "</div></article>";
   }
   function render() {
     const q = (searchEl.value || "").trim().toLowerCase();
@@ -896,7 +901,7 @@ if (adminDashboard) {
         if (!result.data || !result.data.length) throw new Error("Status could not be saved for this record.");
         row.status = value;
         if (kind === "staff" && !badgeNote) row.verified_badge = verified;
-        statusEl.textContent = "Status saved as " + label(value) + "." + (kind === "staff" && value === "approved" ? " This profile now shows on the main display." : "") + badgeNote;
+        statusEl.textContent = "Status saved as " + label(value) + "." + (kind === "staff" && value === "approved" ? (verified ? " This profile now shows on the main display with the green Verified Staff badge." : " This profile now shows on the main display with the yellow Approved profile badge.") : "") + badgeNote;
         render();
       } else if (pdf) {
         const [kind, index] = pdf.dataset.pdf.split(":");
@@ -1041,12 +1046,12 @@ if (accountDashboard) {
       if (track) {
         track.innerHTML = rows.map((r) => card(r, false)).join("") + rows.map((r) => card(r, true)).join("");
         const note = document.getElementById("home-staff-note");
-        if (note) note.textContent = "Approved staff profiles from our office are shown here. A green Verified Staff badge means our office completed verification. Contact details stay protected and selection happens through our office.";
+        if (note) note.textContent = "Approved staff profiles from our office are shown here. A green Verified Staff badge means our office completed verification. A yellow Approved profile badge means the profile is approved and the Verified badge has not been added yet. Contact details stay protected and selection happens through our office.";
       }
       if (grid) {
         grid.innerHTML = rows.map((r) => card(r, false)).join("");
         const note = document.getElementById("public-staff-note");
-        if (note) note.textContent = "Approved staff profiles are shown here with safe public details only. A green Verified Staff badge means our office completed verification. Phone numbers and home addresses stay protected.";
+        if (note) note.textContent = "Approved staff profiles are shown here with safe public details only. A green Verified Staff badge means our office completed verification. A yellow Approved profile badge means the profile is approved and the Verified badge has not been added yet. Phone numbers and home addresses stay protected.";
       }
     })
     .catch(() => {});
