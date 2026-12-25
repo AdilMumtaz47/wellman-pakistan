@@ -839,7 +839,11 @@ if (adminDashboard) {
   };
   function docPaths(row) {
     const out = [];
-    const add = (name, path) => { if (path && !out.some((d) => d.path === path)) out.push({ name, path: String(path).trim() }); };
+    const add = (name, path) => {
+      if (typeof path !== "string") return;
+      const clean = path.trim();
+      if (clean && !out.some((d) => d.path === clean)) out.push({ name, path: clean });
+    };
     let docs = row.documents;
     if (typeof docs === "string") { try { docs = JSON.parse(docs); } catch (e) { docs = null; } }
     if (docs && typeof docs === "object") Object.entries(docs).forEach(([k, v]) => add(DOC_LABELS[k] || label(k), v));
@@ -924,36 +928,84 @@ if (adminDashboard) {
     render();
   }
   function pdfEscape(text) {
-    return String(text).replace(/[^\x20-\x7E]/g, " ").replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+    // The built in PDF font is Latin only. Urdu script is named as
+    // such instead of silently vanishing from the record.
+    return String(text)
+      .replace(/[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]+/g, "[Urdu text, see dashboard]")
+      .replace(/[^\x20-\x7E]/g, " ")
+      .replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
   }
   async function fetchDocImage(doc) {
-    // Returns {bytes, width, height} as JPEG, or null for PDF files
-    // and anything that cannot be read as an image.
+    // Returns {image:{bytes,width,height}} for a readable image, or
+    // {reason:"pdf"|"missing"|"unreadable"} so the PDF can say
+    // plainly why a document page has no picture. A missing file
+    // must never be reported as safely stored.
+    let signedUrl = "";
     try {
       const { data, error } = await supabase.storage.from("documents").createSignedUrl(doc.path, 3600);
-      if (error || !data || !data.signedUrl) return null;
-      const response = await fetch(data.signedUrl);
-      if (!response.ok) return null;
-      const blob = await response.blob();
-      if (/pdf/i.test(blob.type) || /\.pdf$/i.test(doc.path)) return null;
-      const bitmap = await createImageBitmap(blob);
-      const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
-      const width = Math.max(1, Math.round(bitmap.width * scale));
-      const height = Math.max(1, Math.round(bitmap.height * scale));
+      if (error || !data || !data.signedUrl) return { reason: "missing" };
+      signedUrl = data.signedUrl;
+    } catch (e) { return { reason: "missing" }; }
+    let blob = null;
+    try {
+      const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 30000) : null;
+      try {
+        const response = await fetch(signedUrl, controller ? { signal: controller.signal } : undefined);
+        if (!response.ok) return { reason: "missing" };
+        blob = await response.blob();
+      } finally { if (timer) clearTimeout(timer); }
+    } catch (e) { return { reason: "unreadable" }; }
+    if (/pdf/i.test(blob.type) || /\.pdf($|\?)/i.test(doc.path)) return { reason: "pdf" };
+    try {
+      let source = null, srcW = 0, srcH = 0, objectUrl = "";
+      try {
+        // Ask the browser to shrink while decoding and honour the
+        // photo orientation, so a large phone photo does not use
+        // full size memory on mobile or print sideways.
+        try { source = await createImageBitmap(blob, { imageOrientation: "from-image", resizeWidth: 1600 }); }
+        catch (e) { source = await createImageBitmap(blob); }
+        srcW = source.width; srcH = source.height;
+      } catch (e) {
+        // Some mobile browsers decode formats through an image
+        // element that createImageBitmap rejects.
+        objectUrl = URL.createObjectURL(blob);
+        source = await new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = reject;
+          img.src = objectUrl;
+        });
+        srcW = source.naturalWidth; srcH = source.naturalHeight;
+      }
+      if (!srcW || !srcH) throw new Error("empty image");
+      const scale = Math.min(1, 1600 / Math.max(srcW, srcH));
+      const width = Math.max(1, Math.round(srcW * scale));
+      const height = Math.max(1, Math.round(srcH * scale));
       const canvas = document.createElement("canvas");
       canvas.width = width; canvas.height = height;
-      canvas.getContext("2d").drawImage(bitmap, 0, 0, width, height);
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(source, 0, 0, width, height);
+      if (source.close) source.close();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
       const jpeg = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
-      if (!jpeg) return null;
-      return { bytes: new Uint8Array(await jpeg.arrayBuffer()), width, height };
-    } catch (e) { return null; }
+      if (!jpeg) return { reason: "unreadable" };
+      return { image: { bytes: new Uint8Array(await jpeg.arrayBuffer()), width, height } };
+    } catch (e) { return { reason: "unreadable" }; }
   }
   async function downloadPdf(row, kind) {
     const docs = docPaths(row);
     statusEl.hidden = false;
     statusEl.textContent = "Preparing PDF with complete details" + (docs.length ? " and document pages" : "") + ". Please wait.";
-    const images = [];
-    for (const doc of docs) images.push(await fetchDocImage(doc));
+    const docResults = [];
+    for (const doc of docs) docResults.push(await fetchDocImage(doc));
+    const docNote = (result) => result.image
+      ? "Included on its own page in this PDF"
+      : result.reason === "pdf" ? "Stored as a PDF file, open it from the admin dashboard"
+      : result.reason === "missing" ? "File could not be found in private storage, please ask the applicant to upload it again"
+      : "Could not be read as an image, open it from the admin dashboard";
 
     const W = 595, H = 842, M = 46;
     const wrapText = (text, maxChars) => {
@@ -1006,7 +1058,7 @@ if (adminDashboard) {
       sections.push(["Requirement details", fieldsFor(row, kind)]);
     }
     sections.push(["Documents checklist", docs.length
-      ? docs.map((d, i) => [d.name, images[i] ? "Included on its own page in this PDF" : "Stored privately, open it from the admin dashboard"])
+      ? docs.map((d, i) => [d.name, docNote(docResults[i])])
       : [["Documents", "No documents uploaded"]]]);
 
     // Build page content streams. Text pages first, then one page
@@ -1033,9 +1085,10 @@ if (adminDashboard) {
       ? (row.status === "approved" ? (row.verified_badge ? "Green Verified Staff" : "Yellow Approved profile") : "Not on main display")
       : (["placed", "closed"].includes(row.status) ? "Hidden from New Jobs" : "Shown on New Jobs"), false, "0.75 0.88 1");
     y = H - 132;
-    wrapText(titleFor(row, kind), 42).forEach((line) => { text(M, y, 19, line, true, "0.03 0.18 0.30"); y -= 24; });
-    text(M, y, 11, [row.role_needed || row.role_applied, row.city, row.created_at ? "Submitted " + new Date(row.created_at).toLocaleString() : ""].filter(Boolean).join("  |  "), false, "0.35 0.45 0.55");
-    y -= 30;
+    wrapText(titleFor(row, kind), 42).forEach((line) => { ensure(28); text(M, y, 19, line, true, "0.03 0.18 0.30"); y -= 24; });
+    wrapText([row.role_needed || row.role_applied, row.city, row.created_at ? "Submitted " + new Date(row.created_at).toLocaleString() : ""].filter(Boolean).join("  |  "), 84)
+      .forEach((line) => { ensure(18); text(M, y, 11, line, false, "0.35 0.45 0.55"); y -= 15; });
+    y -= 15;
 
     sections.forEach(([title, rows]) => {
       const visible = rows.filter(([, v]) => v != null && String(v).trim() !== "");
@@ -1045,30 +1098,45 @@ if (adminDashboard) {
       text(M + 12, y + 2, 13, title, true, "0.03 0.18 0.30");
       y -= 34;
       visible.forEach(([k, v]) => {
+        // A long value continues on the next page. Drawing it all
+        // on one page pushed the end of long experience text off
+        // the bottom of the sheet where nobody could read it.
         const lines = wrapText(v, 58);
-        ensure(Math.max(20, lines.length * 15 + 8));
-        text(M + 4, y, 11, k, true, "0.25 0.35 0.45");
-        lines.forEach((line, i) => text(M + 168, y - i * 15, 11, line, false));
-        y -= Math.max(20, lines.length * 15 + 6);
-        rect(M, y + 12, W - M * 2, 0.6, "0.88 0.92 0.96");
+        let index = 0, firstChunk = true;
+        while (index < lines.length) {
+          if (y < 84) newPage();
+          const fit = Math.max(1, Math.min(lines.length - index, Math.floor((y - 70) / 15) + 1));
+          text(M + 4, y, 11, firstChunk ? k : k + " (continued)", true, "0.25 0.35 0.45");
+          for (let i = 0; i < fit; i++) text(M + 168, y - i * 15, 11, lines[index + i], false);
+          index += fit;
+          firstChunk = false;
+          y -= Math.max(20, fit * 15 + 6);
+          if (index >= lines.length) rect(M, y + 12, W - M * 2, 0.6, "0.88 0.92 0.96");
+        }
       });
       y -= 14;
     });
-    ensure(40);
-    wrapText("Private office record. Contact details, CNIC, guarantor details, location and documents must stay with the office and be shared only with explicit consent through the office.", 92)
-      .forEach((line) => { text(M, y, 10, line, false, "0.45 0.25 0.05"); y -= 14; });
+    const privacyLines = wrapText("Private office record. Contact details, CNIC, guarantor details, location and documents must stay with the office and be shared only with explicit consent through the office.", 92);
+    ensure(privacyLines.length * 14 + 10);
+    privacyLines.forEach((line) => { text(M, y, 10, line, false, "0.45 0.25 0.05"); y -= 14; });
     pages.push({ ops, image: null });
 
     docs.forEach((doc, i) => {
-      const img = images[i];
+      const result = docResults[i];
+      const img = result.image || null;
       const docOps = [];
       const keepOps = ops; ops = docOps;
       rect(0, H - 72, W, 72, "0.03 0.18 0.30");
       text(M, H - 44, 17, doc.name, true, "1 1 1");
-      text(M, H - 62, 11, titleFor(row, kind) + "  |  private office document", false, "0.75 0.88 1");
+      const subtitle = titleFor(row, kind) + "  |  private office document";
+      text(M, H - 62, 11, subtitle.length > 78 ? subtitle.slice(0, 75) + "..." : subtitle, false, "0.75 0.88 1");
       if (!img) {
-        wrapText("This document is stored as a PDF file or could not be read as an image, so it is not printed inside this summary. Open it from the admin dashboard with the Open " + doc.name + " button. File name: " + doc.path.split("/").pop(), 88)
-          .forEach((line, n) => text(M, H - 120 - n * 16, 12, line, false));
+        const message = result.reason === "pdf"
+          ? "This document was uploaded as a PDF file, so it is not printed inside this summary. Open it from the admin dashboard with the Open " + doc.name + " button. File name: " + doc.path.split("/").pop()
+          : result.reason === "missing"
+            ? "This document file could not be found in private storage, so it is not included here. Please ask the applicant to upload it again. File name: " + doc.path.split("/").pop()
+            : "This document could not be read as an image, so it is not printed inside this summary. Open it from the admin dashboard with the Open " + doc.name + " button. File name: " + doc.path.split("/").pop();
+        wrapText(message, 88).forEach((line, n) => text(M, H - 120 - n * 16, 12, line, false));
       }
       pages.push({ ops: docOps, image: img });
       ops = keepOps;
@@ -1135,10 +1203,21 @@ if (adminDashboard) {
     const url = URL.createObjectURL(new Blob(chunks, { type: "application/pdf" }));
     const a = document.createElement("a");
     a.href = url;
-    a.download = "easy-hiring-" + kind + "-" + String(titleFor(row, kind)).replace(/[^a-z0-9]+/gi, "-").toLowerCase() + ".pdf";
+    const slug = String(titleFor(row, kind)).replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "").toLowerCase().slice(0, 60).replace(/-+$/, "");
+    a.download = "easy-hiring-" + kind + "-" + (slug || "record") + ".pdf";
+    // The link must be in the page for some mobile browsers to act
+    // on the click, and the address must stay alive long enough
+    // for a phone to finish saving a large file.
+    document.body.appendChild(a);
     a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
-    statusEl.textContent = "PDF downloaded with complete details" + (docs.length ? " and " + docs.length + " document page" + (docs.length > 1 ? "s" : "") : "") + ".";
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    const included = docResults.filter((r) => r.image).length;
+    const missing = docResults.filter((r) => r.reason === "missing").length;
+    statusEl.textContent = "PDF downloaded with complete details" +
+      (docs.length ? " and " + docs.length + " document page" + (docs.length > 1 ? "s" : "") +
+        " (" + included + " included as image" + (included === 1 ? "" : "s") + ")" : "") +
+      (missing ? ". Warning, " + missing + " document file" + (missing > 1 ? "s were" : " was") + " not found in private storage." : ".");
   }
   adminDashboard.addEventListener("click", async (event) => {
     const save = event.target.closest("[data-save]");
@@ -1187,6 +1266,7 @@ if (adminDashboard) {
       statusEl.hidden = false;
       statusEl.textContent = "That action did not work. " + ((error && error.message) || "Please try again.");
       if (save) save.disabled = false;
+      if (pdf) pdf.disabled = false;
       if (doc) doc.disabled = false;
     }
   });
