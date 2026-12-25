@@ -1165,15 +1165,15 @@ if (adminDashboard) {
       return { image: { bytes: new Uint8Array(await jpeg.arrayBuffer()), width, height } };
     } catch (e) { return { reason: "unreadable" }; }
   }
-  async function fetchLogoImage() {
+  async function fetchLogoImage(file, size) {
     try {
-      const response = await fetch(new URL("../images/logo.png", window.location.href));
+      const response = await fetch(new URL("../images/" + (file || "logo.png"), window.location.href));
       if (!response.ok) return null;
       const blob = await response.blob();
       let source = null;
-      try { source = await createImageBitmap(blob, { resizeWidth: 320, resizeHeight: 320 }); }
+      try { source = await createImageBitmap(blob, { resizeWidth: size || 320, resizeHeight: size || 320 }); }
       catch (e) { source = await createImageBitmap(blob); }
-      const width = 320, height = 320;
+      const width = size || 320, height = size || 320;
       const canvas = document.createElement("canvas");
       canvas.width = width; canvas.height = height;
       const ctx = canvas.getContext("2d", { willReadFrequently: true });
@@ -1204,6 +1204,8 @@ if (adminDashboard) {
     const docResults = [];
     for (const doc of docs) docResults.push(await fetchDocImage(doc));
     const logo = await fetchLogoImage();
+    const badgeWanted = kind === "staff" && ["approved", "placed"].includes(row.status);
+    const badge = badgeWanted ? await fetchLogoImage(row.verified_badge ? "approved-verified-badge.png" : "approved-profile-badge.png", 400) : null;
     const docNote = (result) => result.image
       ? "Included on its own page in this PDF"
       : result.reason === "pdf" ? "Stored as a PDF file, open it from the admin dashboard"
@@ -1365,6 +1367,10 @@ if (adminDashboard) {
     const stampBottom = row.verified_badge ? "VERIFIED BADGE" : "APPROVED PROFILE";
     function approvalStampOps() {
       if (!stampWanted) return "";
+      if (badge) {
+        const a = -8 * Math.PI / 180, c = Math.cos(a).toFixed(4), sn = Math.sin(a).toFixed(4);
+        return "q /GSSTAMP gs " + c + " " + sn + " " + (-sn) + " " + c + " " + (W - M - 58) + " 118 cm q 116 0 0 116 -58 -58 cm /Badge Do Q Q";
+      }
       const R = 54, r = 43, k = 0.5523;
       const circle = (rad) => {
         const c = rad * k;
@@ -1404,21 +1410,25 @@ if (adminDashboard) {
     const add = (body) => { objects.push(body); return objects.length; };
     const fontId = add(enc.encode("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"));
     const boldId = add(enc.encode("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>"));
-    let logoId = 0, watermarkStateId = 0, stampStateId = 0;
-    if (logo) {
+    let logoId = 0, badgeId = 0, watermarkStateId = 0, stampStateId = 0;
+    const embedImage = (img) => {
       const imageObject = (part, colorSpace, extra) => {
-        const head = enc.encode("<< /Type /XObject /Subtype /Image /Width " + logo.width + " /Height " + logo.height +
+        const head = enc.encode("<< /Type /XObject /Subtype /Image /Width " + img.width + " /Height " + img.height +
           " /ColorSpace " + colorSpace + " /BitsPerComponent 8" + part.filter + " /Length " + part.bytes.length + (extra || "") + " >>\nstream\n");
         const tail = enc.encode("\nendstream");
         const body = new Uint8Array(head.length + part.bytes.length + tail.length);
         body.set(head, 0); body.set(part.bytes, head.length); body.set(tail, head.length + part.bytes.length);
         return add(body);
       };
-      const alphaId = imageObject(logo.alpha, "/DeviceGray");
-      logoId = imageObject(logo.rgb, "/DeviceRGB", " /SMask " + alphaId + " 0 R");
+      const alphaId = imageObject(img.alpha, "/DeviceGray");
+      return imageObject(img.rgb, "/DeviceRGB", " /SMask " + alphaId + " 0 R");
+    };
+    if (logo) {
+      logoId = embedImage(logo);
       watermarkStateId = add(enc.encode("<< /Type /ExtGState /ca 0.08 /CA 0.08 >>"));
       stampStateId = add(enc.encode("<< /Type /ExtGState /ca 0.94 /CA 0.94 >>"));
     }
+    if (badge) badgeId = embedImage(badge);
     if (!stampStateId) stampStateId = add(enc.encode("<< /Type /ExtGState /ca 0.94 /CA 0.94 >>"));
     const pageIds = [];
     const pageObjectIndexes = [];
@@ -1427,7 +1437,7 @@ if (adminDashboard) {
         (pageIndex + 1) + " of " + pages.length + ") Tj ET";
       const watermark = logo ? "q /GSWM gs 340 0 0 340 " + ((W - 340) / 2) + " 240 cm /Logo Do Q" : "";
       let content = (page.image ? "" : watermark + "\n") + page.ops.join("\n") + "\n" + footer;
-      let xobjects = logo ? "/Logo " + logoId + " 0 R " : "";
+      let xobjects = (logo ? "/Logo " + logoId + " 0 R " : "") + (badge ? "/Badge " + badgeId + " 0 R " : "");
       let resources = "";
       if (page.image) {
         const img = page.image;
@@ -1686,20 +1696,11 @@ if (accountDashboard) {
   // only for verified profiles, amber for approved profiles whose
   // Verified badge has not been added yet.
   function approvalStamp(row) {
-    stampSeq++;
-    const id = "stamp-arc-" + stampSeq;
     const verified = Boolean(row.verified_badge);
-    const bottom = verified ? "VERIFIED BADGE" : "APPROVED PROFILE";
-    return '<span class="approval-stamp ' + (verified ? "verified" : "approved") + '" role="img" aria-label="Approved' + (verified ? ", Verified Badge" : " profile") + ' stamp">' +
-      '<svg viewBox="0 0 120 120" aria-hidden="true"><defs>' +
-      '<path id="' + id + '-top" d="M 15,60 A 45,45 0 0 1 105,60"></path>' +
-      '<path id="' + id + '-bottom" d="M 8,60 A 52,52 0 0 0 112,60"></path></defs>' +
-      '<circle class="stamp-ring" cx="60" cy="60" r="56"></circle>' +
-      '<circle class="stamp-ring-inner" cx="60" cy="60" r="44"></circle>' +
-      '<text font-size="10.5" fill="currentColor"><textPath href="#' + id + '-top" startOffset="50%" text-anchor="middle">APPROVED</textPath></text>' +
-      '<text font-size="9" fill="currentColor"><textPath href="#' + id + '-bottom" startOffset="50%" text-anchor="middle">' + bottom + '</textPath></text>' +
-      '<circle cx="20" cy="60" r="2.2" fill="currentColor"></circle><circle cx="100" cy="60" r="2.2" fill="currentColor"></circle></svg>' +
-      '<img src="' + assetPrefix() + 'images/logo.png" alt="" loading="lazy"></span>';
+    const file = verified ? "images/approved-verified-badge.png" : "images/approved-profile-badge.png";
+    const label = verified ? "Approved, Verified Badge stamp" : "Approved profile stamp";
+    return '<span class="approval-stamp ' + (verified ? "verified" : "approved") + '" role="img" aria-label="' + label + '">' +
+      '<img src="' + assetPrefix() + file + '" alt="" width="640" height="640" loading="lazy"></span>';
   }
   function card(row, dup, hired) {
     const name = row.full_name || (hired ? "Hired staff profile" : "Approved staff profile");
