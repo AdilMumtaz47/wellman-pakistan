@@ -14,6 +14,7 @@ function loadSelfHostedLib() {
       else reject(new Error("Failed to fetch sign in library"));
     };
     script.onerror = () => reject(new Error("Failed to fetch sign in library"));
+    setTimeout(() => reject(new Error("Sign in library load timed out")), 15000);
     document.head.appendChild(script);
   });
 }
@@ -28,7 +29,7 @@ function getClient() {
   return clientPromise;
 }
 function isNetworkError(error) {
-  return /failed to fetch|networkerror|load failed|network request failed/i.test((error && error.message) || "");
+  return /failed to fetch|networkerror|load failed|network request failed|timed out|timeout|aborted|aborterror/i.test(((error && error.message) || "") + " " + ((error && error.name) || ""));
 }
 function val(id) { const el = document.getElementById(id); return el ? el.value.trim() : ""; }
 function setStatus(text) {
@@ -39,6 +40,28 @@ function setStatus(text) {
 function numberOrNull(text) {
   const n = Number(String(text || "").replace(/[^0-9.]/g, ""));
   return Number.isFinite(n) && n > 0 ? n : null;
+}
+function moneyOrNull(text) {
+  // People write 50000, 50,000, 50k, Rs 50,000 per month, or a range.
+  // Take the first amount only, never join range numbers together.
+  const match = String(text || "").replace(/,/g, "").match(/(\d+(?:\.\d+)?)\s*(k|thousand|hazar)?/i);
+  if (!match) return null;
+  let n = Number(match[1]);
+  if (match[2]) n *= 1000;
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
+}
+function normalizePhone(text) {
+  let digits = String(text || "").replace(/\D/g, "");
+  if (digits.startsWith("0092")) digits = digits.slice(4);
+  else if (digits.startsWith("92") && digits.length === 12) digits = digits.slice(2);
+  if (digits.length === 10 && digits.startsWith("3")) digits = "0" + digits;
+  digits = digits.slice(0, 11);
+  return digits.length > 4 ? digits.slice(0, 4) + "-" + digits.slice(4) : digits;
+}
+function normalizePhoneField(id) {
+  const el = document.getElementById(id);
+  if (el && el.value) el.value = normalizePhone(el.value);
+  return val(id);
 }
 // Insert or upsert while tolerating optional columns that may not exist yet.
 // Only a schema cache error drops a column. Any other error, such as a
@@ -59,6 +82,25 @@ function rejectedDuplicateColumn(error) {
   const message = (error && error.message) || "";
   return /client_requirements_employment_type_check/i.test(message) ? "employment_type" : "";
 }
+// Optional or duplicate columns must never lose the whole client form.
+// Their values also stay in the packed description or experience text,
+// so dropping one rejected optional column still saves a complete
+// office record. Core fields are never dropped this way.
+const OPTIONAL_COLUMNS = new Set([
+  "employment_type", "preferred_age_min", "preferred_age_max",
+  "salary_max", "first_name", "second_name", "title",
+  "guarantor_name", "guarantor_relation", "guarantor_phone",
+  "location_latitude", "location_longitude", "location_accuracy",
+  "location_captured_at", "verified_badge"
+]);
+function rejectedOptionalColumn(error, row) {
+  const message = ((error && error.message) || "") + " " + ((error && error.details) || "");
+  if (!/check constraint|violates|invalid input|out of range/i.test(message)) return "";
+  for (const column of OPTIONAL_COLUMNS) {
+    if (column in row && new RegExp(column, "i").test(message)) return column;
+  }
+  return "";
+}
 async function writeRow(supabase, table, payload, upsert) {
   const row = { ...payload };
   Object.keys(row).forEach((key) => { if (row[key] === undefined) delete row[key]; });
@@ -68,7 +110,13 @@ async function writeRow(supabase, table, payload, upsert) {
       : supabase.from(table).insert(row).select("*");
     const { data, error } = await query;
     if (!error) return data && data[0] ? data[0] : row;
-    const column = unknownColumn(error) || rejectedDuplicateColumn(error);
+    // Same form tapped or retried after a slow save. The unique
+    // submission id means the first saved row is the real one.
+    if (row.submission_id && /duplicate key|unique constraint|23505/i.test(((error && error.message) || "") + " " + ((error && error.code) || ""))) {
+      const existing = await supabase.from(table).select("*").eq("submission_id", row.submission_id).maybeSingle();
+      if (existing.data) return existing.data;
+    }
+    const column = unknownColumn(error) || rejectedDuplicateColumn(error) || rejectedOptionalColumn(error, row);
     if (column && column in row && column !== "id") { delete row[column]; continue; }
     throw error;
   }
@@ -83,7 +131,7 @@ async function updateRow(supabase, table, id, ownerColumn, ownerId, payload) {
       if (!data || !data.length) throw new Error("This form could not be found in your account.");
       return data[0];
     }
-    const column = unknownColumn(error) || rejectedDuplicateColumn(error);
+    const column = unknownColumn(error) || rejectedDuplicateColumn(error) || rejectedOptionalColumn(error, row);
     if (column && column in row) { delete row[column]; continue; }
     throw error;
   }
@@ -247,8 +295,12 @@ async function verifyOtp(supabase, email, token, signup) {
   throw lastError || new Error("The code could not be verified. Please request a new code.");
 }
 async function currentUser(supabase) {
-  const { data } = await supabase.auth.getSession();
-  return data.session ? data.session.user : null;
+  const result = await Promise.race([
+    supabase.auth.getSession(),
+    new Promise((resolve, reject) => setTimeout(() => reject(new Error("Account check timed out")), 15000))
+  ]);
+  const data = result && result.data;
+  return data && data.session ? data.session.user : null;
 }
 async function ensureUser(supabase) {
   return currentUser(supabase);
@@ -270,8 +322,18 @@ function whatsappMessage(kind) {
   }
   return lines.filter(Boolean).join("\n");
 }
-function openWhatsApp(kind) {
-  window.open("https://wa.me/923215252052?text=" + encodeURIComponent(whatsappMessage(kind)), "_blank", "noopener");
+function whatsappUrl(kind) {
+  return "https://wa.me/923215252052?text=" + encodeURIComponent(whatsappMessage(kind));
+}
+function openWhatsApp(kind, preopened) {
+  const url = whatsappUrl(kind);
+  // Mobile browsers block a new tab opened after a long async save.
+  // The form opens a blank tab during the tap, then sends that tab to
+  // WhatsApp only after the save succeeds, and closes it on failure.
+  if (preopened && !preopened.closed) {
+    try { preopened.location.href = url; return true; } catch (error) {}
+  }
+  return Boolean(window.open(url, "_blank", "noopener"));
 }
 async function uploadDocuments(supabase, user) {
   const paths = {};
@@ -281,8 +343,8 @@ async function uploadDocuments(supabase, user) {
     const file = input.files[0];
     if (file.size > 10 * 1024 * 1024) throw new Error(file.name + " is larger than 10 MB. Please choose a smaller file.");
     const okType = id === "photo"
-      ? /^image\/(jpeg|png|webp|gif)$/i.test(file.type) || /\.(jpe?g|png|webp|gif)$/i.test(file.name)
-      : /^(image\/(jpeg|png|webp|gif)|application\/pdf)$/i.test(file.type) || /\.(jpe?g|png|webp|gif|pdf)$/i.test(file.name);
+      ? /^image\/(jpeg|png|webp|gif|heic|heif|avif|bmp)$/i.test(file.type) || /\.(jpe?g|png|webp|gif|heic|heif|avif|bmp)$/i.test(file.name)
+      : /^(image\/(jpeg|png|webp|gif|heic|heif|avif|bmp)|application\/pdf)$/i.test(file.type) || /\.(jpe?g|png|webp|gif|heic|heif|avif|bmp|pdf)$/i.test(file.name);
     if (!okType) throw new Error(file.name + " is not a supported file. Please use a JPG or PNG photo" + (id === "photo" ? "." : " or a PDF file."));
     const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
     const path = user.id + "/" + id + "-" + Date.now() + "-" + safe;
@@ -296,7 +358,7 @@ async function uploadDocuments(supabase, user) {
   }
   return paths;
 }
-async function savePhaseForm(supabase, user, kind, editId, existingDocs) {
+async function savePhaseForm(supabase, user, kind, editId, existingDocs, submissionId) {
   // Profile saving is helpful but must never block the actual form.
   // A profile error here once stopped the application insert entirely,
   // so the office dashboard stayed empty while WhatsApp still opened.
@@ -320,15 +382,16 @@ async function savePhaseForm(supabase, user, kind, editId, existingDocs) {
       staff_count: numberOrNull(val("people")) || 1,
       preferred_age_min: val("preferred_age") ? Number(val("preferred_age").split("-")[0]) : null,
       preferred_age_max: val("preferred_age") && val("preferred_age").split("-")[1] ? Number(val("preferred_age").split("-")[1]) : null,
-      salary_min: numberOrNull(val("salary")),
-      salary_max: numberOrNull(val("salary")),
+      salary_min: moneyOrNull(val("salary")),
+      salary_max: moneyOrNull(val("salary")),
       offered_salary: val("salary"),
       duty_type: val("duty_type"),
       timings: val("timings"),
       start_date: val("start_date") || undefined,
       phone: val("phone"),
       email: val("email"),
-      status: "open"
+      status: "open",
+      submission_id: editId ? undefined : submissionId
     };
     if (editId) return updateRow(supabase, "client_requirements", editId, "client_id", user.id, payload);
     return writeRow(supabase, "client_requirements", payload, false);
@@ -357,7 +420,7 @@ async function savePhaseForm(supabase, user, kind, editId, existingDocs) {
       val("location_longitude") ? "Location longitude: " + val("location_longitude") : "",
       val("location_accuracy") ? "Location accuracy metres: " + val("location_accuracy") : "",
       val("location_captured_at") ? "Location captured at: " + val("location_captured_at") : ""].filter(Boolean).join("\n"),
-    expected_salary: numberOrNull(val("expected_salary")),
+    expected_salary: moneyOrNull(val("expected_salary")),
     guarantor_name: val("guarantor_name"),
     guarantor_relation: val("guarantor_relation"),
     guarantor_phone: val("guarantor_phone"),
@@ -365,7 +428,8 @@ async function savePhaseForm(supabase, user, kind, editId, existingDocs) {
     location_longitude: val("location_longitude") ? Number(val("location_longitude")) : undefined,
     location_accuracy: val("location_accuracy") ? Number(val("location_accuracy")) : undefined,
     location_captured_at: val("location_captured_at") || undefined,
-    status: "pending"
+    status: "pending",
+    submission_id: editId ? undefined : submissionId
   };
   // Save the application row first, then upload documents, then attach
   // the document paths. If an upload fails the office still sees the
@@ -478,19 +542,21 @@ if (accountForm) {
   });
   const phoneInput = document.getElementById("phone");
   if (phoneInput) phoneInput.addEventListener("input", () => {
-    const digits = phoneInput.value.replace(/\D/g, "").slice(0, 11);
-    phoneInput.value = digits.length > 4 ? digits.slice(0, 4) + "-" + digits.slice(4) : digits;
+    phoneInput.value = normalizePhone(phoneInput.value);
   });
   let codeSent = false;
+  let codeSentTo = "";
   let busy = false;
   let completed = false;
   accountForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (busy || completed) return;
+    normalizePhoneField("phone");
     if (!accountForm.checkValidity()) { accountForm.reportValidity(); return; }
     const roleInput = accountForm.querySelector('input[name="account_type"]:checked');
     const role = roleInput ? roleInput.value : "client";
-    const email = val("email");
+    const email = val("email").toLowerCase();
+    if (codeSent && codeSentTo && email !== codeSentTo) codeSent = false;
     if (!configured) {
       setStatus("Email code setup is being finished, so no code was sent yet. Please try again shortly.");
       return;
@@ -513,6 +579,7 @@ if (accountForm) {
         ]); } catch (clientError) { supabase = null; }
         await sendOtp(supabase, email, role, signup);
         codeSent = true;
+        codeSentTo = email;
         const code = document.getElementById("verification_code");
         if (code) { code.disabled = false; code.required = true; code.value = ""; code.focus(); }
         submit.textContent = signup ? "Verify Code and Create Account" : "Verify Code and Sign In";
@@ -553,6 +620,10 @@ if (accountForm) {
         if (code) { code.value = ""; code.required = false; }
         submit.textContent = "Send a New Code to My Email";
         setStatus("That code has expired or was already used. Tap the button to get a new code, then write the newest code from your email.");
+      } else if (/rate limit|too many|429|over_email_send_rate_limit/i.test(message + " " + ((error && error.code) || ""))) {
+        setStatus("Too many codes were requested in a short time. Please wait a few minutes, check your inbox, spam and promotions for the newest code, then try again.");
+      } else if (/invalid.*email|email.*invalid|unable to validate email/i.test(message)) {
+        setStatus("Please check the email address and write it correctly, then tap the button again.");
       } else if (isNetworkError(error)) {
         setStatus("Code could not be sent from this browser. Please open this page in Google Chrome, check your internet connection, turn off any VPN, refresh the page and tap the button again.");
       } else if (!signup && /not found|signups not allowed/i.test(message)) {
@@ -693,7 +764,13 @@ if (phaseForm) {
     }
     if (gate) gate.hidden = true;
     phaseForm.hidden = false;
-  }).catch(() => {
+  }).catch((error) => {
+    if (isNetworkError(error)) {
+      // A slow connection is not a signed out account. Sending the
+      // person to sign up here created a confusing loop on mobile.
+      if (gate) gate.textContent = "Account check is taking long on this connection. Please check your internet and refresh this page. Your account is not signed out by this message.";
+      return;
+    }
     if (gate) gate.textContent = "Account check did not work. Please sign up first, then sign in with the same account.";
     window.location.replace(accountPath("sign-up", next, role));
   });
@@ -710,6 +787,8 @@ if (phaseForm) {
       const el = id && document.getElementById(id);
       if (el) { el.focus(); el.scrollIntoView({ behavior: "smooth", block: "center" }); }
     };
+    normalizePhoneField("phone");
+    normalizePhoneField("guarantor_phone");
     let existingDocs = {};
     try { existingDocs = JSON.parse(phaseForm.dataset.existingDocs || "{}"); } catch (e) {}
     if (kind === "staff") {
@@ -742,6 +821,15 @@ if (phaseForm) {
           return;
         }
       }
+      const expected = moneyOrNull(val("expected_salary"));
+      if (!expected || expected < 5000 || expected > 2000000) { fail("Please write expected salary in numbers, for example 50000.", "expected_salary"); return; }
+      for (const id of ["driving_licence", "police_certificate"]) {
+        const input = document.getElementById(id);
+        if (input && input.files.length && input.files[0].size > 10 * 1024 * 1024) {
+          fail(input.files[0].name + " is larger than 10 MB. Please choose a smaller file.", id);
+          return;
+        }
+      }
       const consent = document.getElementById("consent");
       if (consent && !consent.checked) { fail("Please tick the confirmation box before submitting.", "consent"); return; }
     } else {
@@ -749,7 +837,8 @@ if (phaseForm) {
         fail("Please write your mobile number like 0300-1234567.", "phone");
         return;
       }
-      if (!numberOrNull(val("salary"))) {
+      const offered = moneyOrNull(val("salary"));
+      if (!offered || offered < 5000 || offered > 2000000) {
         fail("Please write the offered salary in numbers, for example 50000.", "salary");
         return;
       }
@@ -760,8 +849,10 @@ if (phaseForm) {
       }
       if (val("start_date")) {
         const today = new Date(); today.setHours(0, 0, 0, 0);
-        if (new Date(val("start_date") + "T00:00:00") < today) {
-          fail("Please choose a start date from today onwards.", "start_date");
+        const start = new Date(val("start_date") + "T00:00:00");
+        const twoYears = new Date(today); twoYears.setFullYear(twoYears.getFullYear() + 2);
+        if (start < today || start > twoYears) {
+          fail("Please choose a start date from today onwards, within the next two years.", "start_date");
           return;
         }
       }
@@ -776,13 +867,28 @@ if (phaseForm) {
     const submit = phaseForm.querySelector('button[type="submit"]');
     const originalText = submit.textContent;
     submitting = true;
+    const whatsappTab = window.open("", "_blank");
+    if (!phaseForm.dataset.submissionId) {
+      phaseForm.dataset.submissionId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() :
+        "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+          const r = Math.random() * 16 | 0;
+          return (c === "x" ? r : (r & 0x3 | 0x8)).toString(16);
+        });
+    }
     submit.disabled = true;
     submit.textContent = "Saving your form";
     setStatus("Saving your form in your account. Please keep this page open.");
     let auth = null;
+    const longTimer = setTimeout(() => {
+      setStatus("Saving is taking longer than usual. Please keep this page open and do not tap again. Your form is still being saved.");
+    }, 20000);
     try {
       auth = await requireSignedIn();
-      if (!auth) return;
+      if (!auth) {
+        clearTimeout(longTimer);
+        if (whatsappTab && !whatsappTab.closed) { try { whatsappTab.close(); } catch (e) {} }
+        return;
+      }
       if (kind === "staff") {
         const lc = document.getElementById("location_consent");
         if (lc && lc.checked && !val("location_latitude") && navigator.geolocation) {
@@ -799,11 +905,40 @@ if (phaseForm) {
           });
         }
       }
-      await savePhaseForm(auth.supabase, auth.user, kind, phaseForm.dataset.editId || "", existingDocs);
-      setStatus("Saved in your account. WhatsApp is opening so our office also receives your message. Taking you to your dashboard.");
-      openWhatsApp(kind);
-      setTimeout(() => { window.location.href = "../account/?submitted=1"; }, 900);
+      await savePhaseForm(auth.supabase, auth.user, kind, phaseForm.dataset.editId || "", existingDocs, phaseForm.dataset.submissionId);
+      clearTimeout(longTimer);
+      const opened = openWhatsApp(kind, whatsappTab);
+      if (opened) {
+        setStatus("Saved in your account. WhatsApp is opening so our office also receives your message. Taking you to your dashboard.");
+        setTimeout(() => { window.location.href = "../account/?submitted=1"; }, 900);
+      } else {
+        const statusEl = document.getElementById("form-status");
+        setStatus("Saved in your account. Your browser blocked WhatsApp opening by itself. Tap the WhatsApp button below, then go to your dashboard.");
+        if (statusEl) {
+          const link = document.createElement("a");
+          link.href = whatsappUrl(kind);
+          link.target = "_blank";
+          link.rel = "noopener";
+          link.className = "btn";
+          link.textContent = "Send on WhatsApp";
+          link.style.display = "block";
+          link.style.marginTop = "14px";
+          link.style.textAlign = "center";
+          statusEl.appendChild(link);
+          const dash = document.createElement("a");
+          dash.href = "../account/?submitted=1";
+          dash.className = "btn alt";
+          dash.textContent = "Go to my dashboard";
+          dash.style.display = "block";
+          dash.style.marginTop = "10px";
+          dash.style.textAlign = "center";
+          statusEl.appendChild(dash);
+          statusEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      }
     } catch (error) {
+      clearTimeout(longTimer);
+      if (whatsappTab && !whatsappTab.closed) { try { whatsappTab.close(); } catch (e) {} }
       if (!auth) {
         setStatus("Please sign in with the same account to continue. Your filled form details are still on this page after sign in.");
         window.location.replace(accountPath("sign-in", next, role));
