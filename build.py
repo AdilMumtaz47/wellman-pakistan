@@ -132,11 +132,11 @@ button[aria-busy="true"]::after{content:"";display:inline-block;width:16px;heigh
 /* Staff profile filters Dec 25 */
 .staff-filters{background:#fff;border:1px solid #dbeafe;border-radius:22px;padding:20px;margin:24px 0;box-shadow:0 14px 34px rgba(8,47,77,.08)}
 .staff-filters h2{margin:0 0 6px;font-size:24px}.staff-filters p{margin:0 0 14px;color:#587086}
-.staff-filter-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.staff-filter-grid label{margin:0;font-weight:900;color:#082f4d}.staff-filter-grid select{width:100%;margin-top:7px}
+.staff-filter-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.staff-filter-grid.five{grid-template-columns:repeat(3,minmax(0,1fr))}.staff-filter-grid label{margin:0;font-weight:900;color:#082f4d}.staff-filter-grid select{width:100%;margin-top:7px}
 .staff-filter-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:16px}.staff-filter-actions .btn{border:0;cursor:pointer;font:inherit}.staff-filter-count{font-weight:900;color:#075985}
 .category-staff{margin-top:34px}.category-staff .grid,.staff-results-grid{margin-top:18px}
-@media(max-width:900px){.staff-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:680px){.staff-filters{padding:17px;border-radius:19px}.staff-filter-grid{grid-template-columns:1fr}.staff-filter-grid select{font-size:16px;min-height:54px}.staff-filter-actions{display:grid}.staff-filter-actions .btn{width:100%;min-height:54px}.staff-filter-count{text-align:center}}
+@media(max-width:900px){.staff-filter-grid,.staff-filter-grid.five{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:680px){.staff-filters{padding:17px;border-radius:19px}.staff-filter-grid,.staff-filter-grid.five{grid-template-columns:1fr}.staff-filter-grid select{font-size:16px;min-height:54px}.staff-filter-actions{display:grid}.staff-filter-actions .btn{width:100%;min-height:54px}.staff-filter-count{text-align:center}}
 /* Smaller reading fonts Dec 25, homepage hero stays as designed */
 body{font-size:15.5px;line-height:1.65}
 main h1{font-size:clamp(30px,4vw,42px);line-height:1.15;letter-spacing:-1px}
@@ -309,24 +309,27 @@ urls.append(page("services/index.html","Staff Hiring Services, Easy Hiring Pakis
 # profiles
 staff_filter_options="".join(f'<option value="{s}">{n}</option>' for s,n,d in CATS)
 staff_city_options="".join(f'<option value="{c}">{c}</option>' for c in CITIES)
+staff_home_city_options="".join(f'<option value="{c}">{c}</option>' for c in ["Attock"]+CITIES)
 sample=f"""<section><div class="wrap"><h1>Staff profiles</h1><p>Profiles here are protected. You will see job type, city, age, qualifications and experience, but never a phone number or home address. Message our office on WhatsApp and we will arrange the introduction after checking both sides.</p><p id="public-staff-note">Approved staff profiles from our office appear here with safe public details only.</p>
-<div class="staff-filters" aria-label="Filter approved staff profiles"><h2>Find staff by your need</h2><p>Choose a category, salary range, age group and city. Matching approved profiles will show below.</p><div class="staff-filter-grid">
+<div class="staff-filters" aria-label="Filter approved staff profiles"><h2>Find staff by your need</h2><p>Choose a category, salary range, age group, home city and job city. For example, From Attock and Want job in Islamabad.</p><div class="staff-filter-grid five">
 <div><label for="staff-filter-category">Category</label><select id="staff-filter-category"><option value="">All categories</option>{staff_filter_options}</select></div>
 <div><label for="staff-filter-salary">Salary range</label><select id="staff-filter-salary"><option value="">All salaries</option><option value="0-30000">Up to Rs 30,000</option><option value="30001-50000">Rs 30,001 to Rs 50,000</option><option value="50001-75000">Rs 50,001 to Rs 75,000</option><option value="75001-100000">Rs 75,001 to Rs 100,000</option><option value="100001-">Above Rs 100,000</option></select></div>
 <div><label for="staff-filter-age">Age group</label><select id="staff-filter-age"><option value="">All ages</option><option value="18-25">18 to 25 years</option><option value="26-35">26 to 35 years</option><option value="36-45">36 to 45 years</option><option value="46-">46 years and above</option></select></div>
-<div><label for="staff-filter-city">City</label><select id="staff-filter-city"><option value="">All cities</option>{staff_city_options}</select></div>
+<div><label for="staff-filter-home-city">From home city</label><select id="staff-filter-home-city"><option value="">All home cities</option>{staff_home_city_options}</select></div>
+<div><label for="staff-filter-city">Want job in city</label><select id="staff-filter-city"><option value="">All job cities</option>{staff_city_options}</select></div>
 </div><div class="staff-filter-actions"><button class="btn alt" type="button" id="staff-filter-clear">Clear filters</button><span class="staff-filter-count" id="staff-filter-count" aria-live="polite">Loading approved profiles</span></div></div>
 <div class="grid staff-results-grid" id="public-staff-grid"><div class="card profile"><span class="badge">Sample layout</span><h3>Staff name shown here</h3><p>Job type shown here. City shown here. Age shown here.</p><p>Qualifications and job expertise shown here in plain words.</p><p>Identity, police character certificate and references checked by office before introduction.</p>"""+wa_btn("Ask About This Profile")+f"""</div></div><h2>Browse by service</h2><div class="grid">"""+ "".join(f'<div class="card"><h3>{n}</h3><p>{d}</p><a href="../categories/{s}/">See service and approved staff</a></div>' for s,n,d in CATS)+"""</div></div></section>"""
 urls.append(page("worker-profiles/index.html","Protected Staff Profiles, Easy Hiring Pakistan","Protected staff profiles at Easy Hiring Pakistan with filters by category, salary, age and city and no public phone numbers or home addresses.",sample,crumb="Staff Profiles"))
 def phase_two_form(path,title,desc,heading,intro,kind):
     opts="".join(f"<option>{n}</option>" for s,n,d in CATS)
     cities="".join(f"<option>{c}</option>" for c in CITIES)
+    city_fields=(f'<div><label for="home_city">From home city <span class="required-mark">*</span></label><input id="home_city" name="home_city" autocomplete="address-level2" placeholder="For example Attock" required><p class="field-help">Write the city you belong to, for example Attock.</p></div><div><label for="job_city">Want job in city <span class="required-mark">*</span></label><select id="job_city" name="job_city" required>{cities}<option>Other city</option></select><p class="field-help">Choose where you want the job, for example Islamabad.</p></div>' if kind=="staff" else f'<div><label for="city">City <span class="required-mark">*</span></label><select id="city" name="city" required>{cities}<option>Other city</option></select></div>')
     account=f"""
 <fieldset><legend>Your signed in account</legend>
 <p class="form-note">You are signed in with your Easy Hiring Pakistan account. Your details save in this account first, then WhatsApp opens as office backup.</p>
 <div class="form-grid">
 <div class="full"><label for="email">Account email address <span class="required-mark">*</span></label><input id="email" name="email" type="email" autocomplete="email" readonly required><p class="field-help">This is the same email address used for your account sign in.</p></div>
-<div><label for="city">City <span class="required-mark">*</span></label><select id="city" name="city" required>{cities}<option>Other city</option></select></div>
+{city_fields}
 <div><label for="area">Area <span class="required-mark">*</span></label><input id="area" name="area" autocomplete="address-level3" placeholder="For example G 11, DHA, Model Town" required></div>
 </div></fieldset>"""
     if kind=="client":

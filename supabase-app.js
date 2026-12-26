@@ -155,7 +155,7 @@ async function saveProfile(supabase, user, role, forceRole) {
     // An admin account stays admin even if the person picks Client or
     // Staff on the sign up or sign in form.
     role: existing.role === "admin" ? "admin" : (forceRole ? role : (existing.role || role || meta.role || undefined)),
-    city: val("city") || meta.city || existing.city || undefined
+    city: val("job_city") || val("city") || meta.city || existing.city || undefined
   };
   Object.keys(core).forEach((key) => { if (core[key] === undefined) delete core[key]; });
   // Save core columns first so optional columns can never block city, phone or role.
@@ -208,7 +208,7 @@ function otpMetadata(role) {
     second_name: val("second_name") || undefined,
     full_name: [val("first_name"), val("second_name")].filter(Boolean).join(" ") || undefined,
     phone: val("phone") || undefined,
-    city: val("city") || undefined,
+    city: val("job_city") || val("city") || undefined,
     area: val("area") || undefined
   };
 }
@@ -318,8 +318,8 @@ function whatsappMessage(kind) {
   } else {
     const name = (val("first_name") + " " + val("second_name")).trim() || "......";
     lines = ["Assalamualaikum",
-      "I am " + name + " From " + (val("city") || "......."),
-      "I have submitted my credentials to register as a " + (val("service") || ".......") + ". I want a job through Easy Hiring Pakistan. Please consider my CV."];
+      "I am " + name + " From " + (val("home_city") || val("city") || "......."),
+      "I have submitted my credentials to register as a " + (val("service") || ".......") + ". I want a job in " + (val("job_city") || val("city") || ".......") + " through Easy Hiring Pakistan. Please consider my CV."];
   }
   return lines.filter(Boolean).join("\n");
 }
@@ -415,7 +415,9 @@ async function savePhaseForm(supabase, user, kind, editId, existingDocs, submiss
     cnic: val("cnic"),
     phone: val("phone"),
     email: val("email"),
-    city: val("city"),
+    city: val("job_city") || val("city"),
+    home_city: val("home_city") || undefined,
+    job_city: val("job_city") || val("city") || undefined,
     area: val("area"),
     role_applied: val("service"),
     qualifications: val("qualifications"),
@@ -423,7 +425,7 @@ async function savePhaseForm(supabase, user, kind, editId, existingDocs, submiss
       val("office_job_name") ? "Office job name: " + val("office_job_name") : "",
       val("duty_preference") ? "Duty preference: " + val("duty_preference") : "",
       "Father or spouse name: " + val("guardian_name"), "Age: " + val("age"),
-      "City: " + val("city"), "Area: " + val("area"), "Mobile: " + val("phone"),
+      "From home city: " + val("home_city"), "Want job in city: " + (val("job_city") || val("city")), "City: " + (val("job_city") || val("city")), "Area: " + val("area"), "Mobile: " + val("phone"),
       "Email: " + val("email"),
       "Guarantor name: " + val("guarantor_name"),
       "Guarantor relation: " + val("guarantor_relation"),
@@ -716,7 +718,7 @@ if (phaseForm) {
     fill("first_name", profile.first_name || meta.first_name);
     fill("second_name", profile.second_name || meta.second_name);
     fill("phone", profile.phone);
-    fill("city", profile.city || meta.city);
+    fill("city", profile.city || meta.city); fill("job_city", profile.city || meta.city);
     fill("area", profile.area || meta.area);
     const editId = new URLSearchParams(window.location.search).get("edit");
     if (editId) {
@@ -757,7 +759,7 @@ if (phaseForm) {
           set("guardian_name", row.guardian_name || packed(row.experience, "Father or spouse name"));
           set("date_of_birth", row.date_of_birth ? String(row.date_of_birth).slice(0, 10) : ""); set("age", row.age || packed(row.experience, "Age"));
           set("cnic", row.cnic); set("phone", row.phone || packed(row.experience, "Mobile"));
-          set("city", row.city); set("area", row.area || packed(row.experience, "Area"));
+          set("home_city", row.home_city || packed(row.experience, "From home city")); set("job_city", row.job_city || packed(row.experience, "Want job in city") || row.city); set("city", row.city); set("area", row.area || packed(row.experience, "Area"));
           set("service", row.role_applied); set("expected_salary", row.expected_salary);
           set("office_job_name", row.office_job_name || packed(row.experience, "Office job name"));
           set("duty_preference", row.duty_preference || packed(row.experience, "Duty preference"));
@@ -1016,7 +1018,7 @@ if (adminDashboard) {
   const STATUSES = { client: ["open", "pending", "reviewing", "contacted", "shortlisted", "matched", "placed", "closed"], staff: ["pending", "reviewing", "contacted", "shortlisted", "approved", "rejected", "placed", "closed"] };
   const DOC_LABELS = { cnic_front: "CNIC front", cnic_back: "CNIC back", photo: "Photo", electricity_bill: "Electricity bill", driving_licence: "Driving licence", police_certificate: "Police character certificate" };
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const label = (k) => k.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  const label = (k) => ({home_city:"From home city",job_city:"Want job in city"}[k] || k.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()));
   const statusLabel = (st) => st === "placed" ? "Hired" : label(st);
   const show = (v) => {
     if (v == null || v === "") return "";
@@ -1065,11 +1067,21 @@ if (adminDashboard) {
     const fields = Object.entries(row)
       .filter(([k, v]) => !skip.has(k) && show(v))
       .filter(([k]) => !(k === "employment_type" && row.duty_type))
+      .filter(([k]) => !(k === "city" && (row.job_city || kind === "staff")))
       .filter(([k]) => !((k === "salary_min" || k === "salary_max") && row.offered_salary))
       .map(([k, v]) => k === "description" ? ["Requirement", cleanDescription(v)] : [label(k), show(v)])
       .filter(([, v]) => v.trim() !== "");
     const fullName = row.full_name || [row.first_name, row.second_name].filter(Boolean).join(" ");
     if (fullName && !fields.some(([k]) => k === "Full Name")) fields.unshift(["Full Name", fullName]);
+    if (kind === "staff") {
+      const packedStaff = (t) => { const l = String(row.experience || "").split("\n").find((x) => x.startsWith(t + ":")); return l ? l.slice(t.length + 1).trim() : ""; };
+      const homeCity = row.home_city || packedStaff("From home city");
+      const jobCity = row.job_city || packedStaff("Want job in city") || row.city;
+      if (homeCity && !fields.some(([k]) => k === "From home city")) fields.splice(1, 0, ["From home city", homeCity]);
+      if (jobCity && !fields.some(([k]) => k === "Want job in city")) fields.splice(homeCity ? 2 : 1, 0, ["Want job in city", jobCity]);
+      const expField = fields.find(([k]) => k === "Experience");
+      if (expField) expField[1] = String(row.experience || "").split("\nQualifications:")[0].trim();
+    }
     const packedAge = String(row.description || "").split("\n").find((line) => line.startsWith("Preferred age:"));
     const preferredAge = row.preferred_age_min && row.preferred_age_max
       ? row.preferred_age_min + " to " + row.preferred_age_max + " years"
@@ -1103,7 +1115,7 @@ if (adminDashboard) {
     const editedWhen = row.edited_at ? new Date(row.edited_at).toLocaleString() : editLine ? editLine.slice("Edited, office review needed:".length).trim() : "";
     const editAlert = needsReview ? '<p class="admin-edit-alert">Edited profile, office review needed' + (editedWhen ? " on " + esc(editedWhen) : "") + (kind === "staff" ? ". The badge is removed and this profile is hidden from the main display until you approve it again." : ". This job is hidden from New Jobs until you set it Open again.") + "</p>" : "";
     const docButtons = docs.map((d, i) => '<button type="button" class="admin-doc" data-doc="' + index + ":" + i + '">Open ' + esc(d.name) + "</button>").join("");
-    return '<article class="admin-card"><div class="admin-card-head"><div><h3>' + esc(titleFor(row, kind)) + '</h3><p class="admin-meta">' + esc([row.role_needed || row.role_applied, row.city, when].filter(Boolean).join(" | ")) + '</p></div><span class="admin-badge' + adminBadgeClass + '">' + esc(needsReview ? "Edited, review needed" : statusLabel(status)) + '</span></div>' + editAlert +
+    return '<article class="admin-card"><div class="admin-card-head"><div><h3>' + esc(titleFor(row, kind)) + '</h3><p class="admin-meta">' + esc([row.role_needed || row.role_applied, kind === "staff" ? ((row.home_city ? "From " + row.home_city : "") + (row.job_city || row.city ? " Want job in " + (row.job_city || row.city) : "")) : row.city, when].filter(Boolean).join(" | ")) + '</p></div><span class="admin-badge' + adminBadgeClass + '">' + esc(needsReview ? "Edited, review needed" : statusLabel(status)) + '</span></div>' + editAlert +
       '<div class="admin-fields">' + fieldsFor(row, kind).map(([k, v]) => '<div class="admin-field"><strong>' + esc(k) + "</strong><span>" + esc(v) + "</span></div>").join("") + "</div>" +
       '<div class="admin-actions"><label>Status <select data-status="' + kind + ":" + index + '">' + options + '</select></label>' +
       (kind === "staff" ? '<label class="admin-verified"><input type="checkbox" data-verified="staff:' + index + '"' + (row.verified_badge ? " checked" : "") + '> Green Verified badge on main display</label>' : "") +
@@ -1285,7 +1297,7 @@ if (adminDashboard) {
       sections.push(["Personal details", [
         ["Full name", row.full_name], ["Father or spouse name", row.guardian_name || packedVal("Father or spouse name")],
         ["Date of birth", row.date_of_birth ? String(row.date_of_birth).slice(0, 10) : ""], ["Age", row.age || packedVal("Age")],
-        ["CNIC number", row.cnic], ["City", row.city], ["Area", row.area || packedVal("Area")]
+        ["CNIC number", row.cnic], ["From home city", row.home_city || packedVal("From home city")], ["Want job in city", row.job_city || packedVal("Want job in city") || row.city], ["Area", row.area || packedVal("Area")]
       ]]);
       sections.push(["Contact and location", [
         ["Mobile or WhatsApp", row.phone || packedVal("Mobile")], ["Email", row.email || profile.email],
@@ -1348,7 +1360,7 @@ if (adminDashboard) {
       : (["placed", "closed"].includes(row.status) ? "Hidden from New Jobs" : "Shown on New Jobs"), false, "0.75 0.88 1");
     y = H - 132;
     wrapText(titleFor(row, kind), 42).forEach((line) => { ensure(28); text(M, y, 19, line, true, "0.03 0.18 0.30"); y -= 24; });
-    wrapText([row.role_needed || row.role_applied, row.city, row.created_at ? "Submitted " + new Date(row.created_at).toLocaleString() : ""].filter(Boolean).join("  |  "), 84)
+    wrapText([row.role_needed || row.role_applied, kind === "staff" ? ((row.home_city || packedVal("From home city") ? "From " + (row.home_city || packedVal("From home city")) : "") + (row.job_city || packedVal("Want job in city") || row.city ? " Want job in " + (row.job_city || packedVal("Want job in city") || row.city) : "")) : row.city, row.created_at ? "Submitted " + new Date(row.created_at).toLocaleString() : ""].filter(Boolean).join("  |  "), 84)
       .forEach((line) => { ensure(18); text(M, y, 11, line, false, "0.35 0.45 0.55"); y -= 15; });
     y -= 15;
 
@@ -1648,6 +1660,7 @@ if (accountDashboard) {
       .filter(([k]) => !(k === "employment_type" && row.duty_type))
       .filter(([k]) => !((k === "salary_min" || k === "salary_max") && row.offered_salary))
       .filter(([k]) => k !== "verified_badge")
+      .filter(([k]) => !(k === "city" && kind === "staff"))
       .map(([k, v]) => [label(k), typeof v === "object" ? JSON.stringify(v) : String(v)]);
     if (row.preferred_age_min || row.preferred_age_max) {
       const age = row.preferred_age_min && row.preferred_age_max ? row.preferred_age_min + " to " + row.preferred_age_max + " years"
@@ -1737,7 +1750,7 @@ if (accountDashboard) {
   }
   function cleanExperience(text) {
     return String(text || "").split(/\n+/).map((line) => line.trim())
-      .filter((line) => line && !/^(qualifications|office job name|duty preference|father or spouse name|guardian name|age|city|area|mobile|phone|email|cnic|date of birth|guarantor name|guarantor relation|guarantor phone|location latitude|location longitude|location accuracy metres|location captured at)\s*:/i.test(line))
+      .filter((line) => line && !/^(qualifications|office job name|duty preference|from home city|want job in city|father or spouse name|guardian name|age|city|area|mobile|phone|email|cnic|date of birth|guarantor name|guarantor relation|guarantor phone|location latitude|location longitude|location accuracy metres|location captured at)\s*:/i.test(line))
       .join(" ").replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "")
       .replace(/\b\d{5}-\d{7}-\d\b/g, "").replace(/\+?\d[\d\s-]{8,}\d/g, "")
       .replace(/\s{2,}/g, " ").trim().slice(0, 280);
@@ -1771,7 +1784,7 @@ if (accountDashboard) {
       ? '<span class="badge hired">&#10003; Hired</span>' + (row.verified_badge ? ' <span class="badge verified">&#10003; Verified Staff</span>' : "")
       : row.verified_badge ? '<span class="badge verified">&#10003; Verified Staff</span>' : '<span class="badge approved">Approved profile</span>';
     const salary = Number(String(row.expected_salary || "").replace(/[^0-9.]/g, ""));
-    const lines = [["Role", role], ["Office job name", row.office_job_name || packedLine(row, "Office job name")], ["Duty preference", row.duty_preference || packedLine(row, "Duty preference")], ["City", row.city], ["Age", row.age], ["Qualifications", row.qualifications], ["Experience", cleanExperience(row.experience)], ["Expected salary", salary ? "Rs " + salary.toLocaleString("en-PK") : ""]]
+    const lines = [["Role", role], ["Office job name", row.office_job_name || packedLine(row, "Office job name")], ["Duty preference", row.duty_preference || packedLine(row, "Duty preference")], ["From", row.home_city || packedLine(row, "From home city")], ["Want job in", row.job_city || packedLine(row, "Want job in city") || row.city], ["Age", row.age], ["Qualifications", row.qualifications], ["Experience", cleanExperience(row.experience)], ["Expected salary", salary ? "Rs " + salary.toLocaleString("en-PK") : ""]]
       .filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== "");
     const waText = encodeURIComponent("Assalamualaikum\nI am " + (clientIdentity.name || "........") + " From " + (clientIdentity.city || "........") + "\nI want to Hire the " + role + " profile " + name + " from Easy Hiring Pakistan. Please contact me back to initiate the hiring process of the said Staff.");
     const footer = hired
@@ -1787,7 +1800,7 @@ if (accountDashboard) {
   function miniCard(row, dup) {
     const salary = Number(String(row.expected_salary || "").replace(/[^0-9.]/g, ""));
     const badge = row.verified_badge ? '<span class="mini-badge verified">Verified Staff</span>' : '<span class="mini-badge approved">Approved profile</span>';
-    const sub = [row.role_applied, row.city, salary ? "Rs " + salary.toLocaleString("en-PK") : ""].filter(Boolean).join(", ");
+    const sub = [row.role_applied, (row.home_city || packedLine(row, "From home city") ? "From " + (row.home_city || packedLine(row, "From home city")) : ""), (row.job_city || packedLine(row, "Want job in city") || row.city ? "Want job in " + (row.job_city || packedLine(row, "Want job in city") || row.city) : ""), salary ? "Rs " + salary.toLocaleString("en-PK") : ""].filter(Boolean).join(", ");
     return '<div class="slide-card"' + (dup ? ' aria-hidden="true"' : "") + '>' + badge + "<strong>" + esc(row.full_name || "Approved staff profile") + "</strong><span>" + esc(sub) + "</span></div>";
   }
   function emptyCard(title, text) {
@@ -1832,7 +1845,7 @@ if (accountDashboard) {
       return { allowed: !gated, role: "" };
     }
   }
-  const staffSelect = "id,full_name,role_applied,office_job_name,duty_preference,city,age,qualifications,experience,expected_salary,verified_badge,created_at";
+  const staffSelect = "id,full_name,role_applied,office_job_name,duty_preference,home_city,job_city,city,age,qualifications,experience,expected_salary,verified_badge,created_at";
   const staffSelectOld = "id,full_name,role_applied,city,age,qualifications,experience,expected_salary,verified_badge,created_at";
   const url = config.url + "/rest/v1/public_staff_profiles?select=" + staffSelect + "&order=created_at.desc&limit=100";
   const urlOld = config.url + "/rest/v1/public_staff_profiles?select=" + staffSelectOld + "&order=created_at.desc&limit=100";
@@ -1894,19 +1907,22 @@ if (accountDashboard) {
           category: document.getElementById("staff-filter-category"),
           salary: document.getElementById("staff-filter-salary"),
           age: document.getElementById("staff-filter-age"),
-          city: document.getElementById("staff-filter-city")
+          city: document.getElementById("staff-filter-city"),
+          homeCity: document.getElementById("staff-filter-home-city")
         };
         const count = document.getElementById("staff-filter-count");
         const clear = document.getElementById("staff-filter-clear");
         const params = new URLSearchParams(window.location.search);
         if (fields.category && params.get("category")) fields.category.value = params.get("category");
         if (fields.city && params.get("city")) fields.city.value = params.get("city");
+        if (fields.homeCity && params.get("from")) fields.homeCity.value = params.get("from");
         function render() {
           const matched = rows.filter((row) =>
             categoryMatches(row, fields.category && fields.category.value) &&
             rangeMatches(row.expected_salary, fields.salary && fields.salary.value) &&
             rangeMatches(row.age, fields.age && fields.age.value) &&
-            (!(fields.city && fields.city.value) || norm(row.city) === norm(fields.city.value))
+            (!(fields.city && fields.city.value) || norm(row.job_city || packedLine(row, "Want job in city") || row.city) === norm(fields.city.value)) &&
+            (!(fields.homeCity && fields.homeCity.value) || norm(row.home_city || packedLine(row, "From home city")) === norm(fields.homeCity.value))
           );
           grid.innerHTML = matched.length ? matched.map((r) => card(r, false)).join("") : emptyCard("No approved profile matches these filters", "Try a wider salary range, another age group or another city. Our office may also have suitable staff who are not shown here yet.");
           if (count) count.textContent = matched.length + (matched.length === 1 ? " approved profile found" : " approved profiles found");

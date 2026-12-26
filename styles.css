@@ -96,11 +96,11 @@ button[aria-busy="true"]::after{content:"";display:inline-block;width:16px;heigh
 /* Staff profile filters Dec 25 */
 .staff-filters{background:#fff;border:1px solid #dbeafe;border-radius:22px;padding:20px;margin:24px 0;box-shadow:0 14px 34px rgba(8,47,77,.08)}
 .staff-filters h2{margin:0 0 6px;font-size:24px}.staff-filters p{margin:0 0 14px;color:#587086}
-.staff-filter-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.staff-filter-grid label{margin:0;font-weight:900;color:#082f4d}.staff-filter-grid select{width:100%;margin-top:7px}
+.staff-filter-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.staff-filter-grid.five{grid-template-columns:repeat(3,minmax(0,1fr))}.staff-filter-grid label{margin:0;font-weight:900;color:#082f4d}.staff-filter-grid select{width:100%;margin-top:7px}
 .staff-filter-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:16px}.staff-filter-actions .btn{border:0;cursor:pointer;font:inherit}.staff-filter-count{font-weight:900;color:#075985}
 .category-staff{margin-top:34px}.category-staff .grid,.staff-results-grid{margin-top:18px}
-@media(max-width:900px){.staff-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:680px){.staff-filters{padding:17px;border-radius:19px}.staff-filter-grid{grid-template-columns:1fr}.staff-filter-grid select{font-size:16px;min-height:54px}.staff-filter-actions{display:grid}.staff-filter-actions .btn{width:100%;min-height:54px}.staff-filter-count{text-align:center}}
+@media(max-width:900px){.staff-filter-grid,.staff-filter-grid.five{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:680px){.staff-filters{padding:17px;border-radius:19px}.staff-filter-grid,.staff-filter-grid.five{grid-template-columns:1fr}.staff-filter-grid select{font-size:16px;min-height:54px}.staff-filter-actions{display:grid}.staff-filter-actions .btn{width:100%;min-height:54px}.staff-filter-count{text-align:center}}
 /* Smaller reading fonts Dec 25, homepage hero stays as designed */
 body{font-size:15.5px;line-height:1.65}
 main h1{font-size:clamp(30px,4vw,42px);line-height:1.15;letter-spacing:-1px}
