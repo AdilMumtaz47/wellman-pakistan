@@ -1691,7 +1691,10 @@ if (accountDashboard) {
     "batman": ["batman and helper", "batman", "helper"],
     "driver": ["driver"],
     "security-guards": ["security guards", "security guard", "watchman"],
-    "office-staff": ["office staff", "receptionist", "data entry operator", "office boy", "sweeper", "graphic designer"]
+    "office-staff": ["office staff", "receptionist", "data entry operator", "office boy", "sweeper", "graphic designer"],
+    "couple-job": ["couple job", "couple", "husband and wife"],
+    "online-quran-teachers": ["online quran teachers", "online quran teacher", "quran teacher"],
+    "beauticians": ["beauticians", "beautician"]
   };
   function categoryMatches(row, slug) {
     if (!slug) return true;
@@ -1978,7 +1981,10 @@ if (accountDashboard) {
     "batman": ["batman and helper", "batman", "helper"],
     "driver": ["driver"],
     "security-guards": ["security guards", "security guard", "watchman"],
-    "office-staff": ["office staff", "receptionist", "data entry operator", "office boy", "sweeper", "graphic designer"]
+    "office-staff": ["office staff", "receptionist", "data entry operator", "office boy", "sweeper", "graphic designer"],
+    "couple-job": ["couple job", "couple", "husband and wife"],
+    "online-quran-teachers": ["online quran teachers", "online quran teacher", "quran teacher"],
+    "beauticians": ["beauticians", "beautician"]
   };
   function categoryMatches(row, slug) {
     if (!slug) return true;
