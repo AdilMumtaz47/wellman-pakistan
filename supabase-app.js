@@ -91,7 +91,8 @@ const OPTIONAL_COLUMNS = new Set([
   "salary_max", "first_name", "second_name", "title",
   "guarantor_name", "guarantor_relation", "guarantor_phone",
   "location_latitude", "location_longitude", "location_accuracy",
-  "location_captured_at", "verified_badge", "office_job_name", "duty_preference"
+  "location_captured_at", "verified_badge", "office_job_name", "duty_preference",
+  "needs_review", "edited_at"
 ]);
 function rejectedOptionalColumn(error, row) {
   const message = ((error && error.message) || "") + " " + ((error && error.details) || "");
@@ -363,6 +364,13 @@ async function savePhaseForm(supabase, user, kind, editId, existingDocs, submiss
   // A profile error here once stopped the application insert entirely,
   // so the office dashboard stayed empty while WhatsApp still opened.
   try { await saveProfile(supabase, user, kind === "client" ? "client" : "staff", false); } catch (profileError) {}
+  // Any edit sends the record back to the office for review. Staff
+  // lose the Verified badge until the office approves again, and a
+  // client job leaves the New Jobs display until the office opens
+  // it again. The marker line stays in the packed text so the admin
+  // dashboard shows the edit alert even before the SQL columns run.
+  const editedAt = editId ? new Date().toISOString() : undefined;
+  const editMarker = editId ? "Edited, office review needed: " + editedAt : "";
   if (kind === "client") {
     const payload = {
       client_id: user.id,
@@ -376,7 +384,7 @@ async function savePhaseForm(supabase, user, kind, editId, existingDocs, submiss
         "Duty type: " + val("duty_type"), "Offered salary: " + val("salary"),
         "Preferred age: " + (val("preferred_age") || "Any age"),
         "Start date: " + (val("start_date") || "Not given"),
-        "Mobile: " + val("phone"), "Email: " + val("email")].join("\n"),
+        "Mobile: " + val("phone"), "Email: " + val("email"), editMarker].filter(Boolean).join("\n"),
       city: val("city"),
       area: val("area"),
       staff_count: numberOrNull(val("people")) || 1,
@@ -390,7 +398,9 @@ async function savePhaseForm(supabase, user, kind, editId, existingDocs, submiss
       start_date: val("start_date") || undefined,
       phone: val("phone"),
       email: val("email"),
-      status: "open",
+      status: editId ? "pending" : "open",
+      needs_review: editId ? true : undefined,
+      edited_at: editedAt,
       submission_id: editId ? undefined : submissionId
     };
     if (editId) return updateRow(supabase, "client_requirements", editId, "client_id", user.id, payload);
@@ -421,7 +431,7 @@ async function savePhaseForm(supabase, user, kind, editId, existingDocs, submiss
       val("location_latitude") ? "Location latitude: " + val("location_latitude") : "",
       val("location_longitude") ? "Location longitude: " + val("location_longitude") : "",
       val("location_accuracy") ? "Location accuracy metres: " + val("location_accuracy") : "",
-      val("location_captured_at") ? "Location captured at: " + val("location_captured_at") : ""].filter(Boolean).join("\n"),
+      val("location_captured_at") ? "Location captured at: " + val("location_captured_at") : "", editMarker].filter(Boolean).join("\n"),
     expected_salary: moneyOrNull(val("expected_salary")),
     office_job_name: val("service") === "Office Staff" ? (val("office_job_name") || undefined) : undefined,
     duty_preference: val("duty_preference") || undefined,
@@ -433,6 +443,9 @@ async function savePhaseForm(supabase, user, kind, editId, existingDocs, submiss
     location_accuracy: val("location_accuracy") ? Number(val("location_accuracy")) : undefined,
     location_captured_at: val("location_captured_at") || undefined,
     status: "pending",
+    verified_badge: editId ? false : undefined,
+    needs_review: editId ? true : undefined,
+    edited_at: editedAt,
     submission_id: editId ? undefined : submissionId
   };
   // Save the application row first, then upload documents, then attach
@@ -788,6 +801,9 @@ if (phaseForm) {
         if (heading) heading.textContent = kind === "client" ? "Edit your staff requirement" : "Edit your job application";
         const submitBtn = phaseForm.querySelector('button[type="submit"]');
         if (submitBtn) submitBtn.textContent = "Save Changes and Resubmit";
+        setStatus(kind === "client"
+          ? "You are editing your requirement. After saving, it will go to our office for review and will show on New Jobs again only after the office approves it."
+          : "You are editing your profile. After saving, your profile will go to our office for review. The Approved and Verified badge will be removed until the office approves your profile again.");
       }
     }
     if (gate) gate.hidden = true;
@@ -1035,14 +1051,14 @@ if (adminDashboard) {
     // Full name already carries first and second name, and the two
     // preferred age limits read as one line, so the split columns
     // never repeat in the admin card or the PDF record.
-    const skip = new Set(["id", "client_id", "applicant_id", "requirement_id", "documents", "document_path", "status", "created_at", "updated_at", "verified_badge", "first_name", "second_name", "preferred_age_min", "preferred_age_max", "submission_id"]);
+    const skip = new Set(["id", "client_id", "applicant_id", "requirement_id", "documents", "document_path", "status", "created_at", "updated_at", "verified_badge", "first_name", "second_name", "preferred_age_min", "preferred_age_max", "submission_id", "needs_review", "edited_at"]);
     const packedBackup = {
       "Client name": row.full_name || row.first_name, "Area": row.area, "Timings": row.timings,
       "Duty type": row.duty_type, "Offered salary": row.offered_salary || row.salary_min,
       "Preferred age": row.preferred_age_min || row.preferred_age_max, "Start date": row.start_date,
       "Mobile": row.phone, "Email": row.email
     };
-    const cleanDescription = (value) => String(value).split("\n").filter((line) => {
+    const cleanDescription = (value) => String(value).split("\n").filter((line) => !line.startsWith("Edited, office review needed:")).filter((line) => {
       const match = line.match(/^([^:]+):/);
       return !(match && packedBackup[match[1].trim()]);
     }).join("\n").trim();
@@ -1082,8 +1098,12 @@ if (adminDashboard) {
     const when = row.created_at ? new Date(row.created_at).toLocaleString() : "";
     const adminBadgeClass = kind === "staff" && status === "approved" ? (row.verified_badge ? " verified" : " approved-unverified") : "";
     const docs = docPaths(row);
+    const editLine = String(row.description || row.experience || "").split("\n").find((line) => line.startsWith("Edited, office review needed:"));
+    const needsReview = Boolean(row.needs_review) || Boolean(editLine);
+    const editedWhen = row.edited_at ? new Date(row.edited_at).toLocaleString() : editLine ? editLine.slice("Edited, office review needed:".length).trim() : "";
+    const editAlert = needsReview ? '<p class="admin-edit-alert">Edited profile, office review needed' + (editedWhen ? " on " + esc(editedWhen) : "") + (kind === "staff" ? ". The badge is removed and this profile is hidden from the main display until you approve it again." : ". This job is hidden from New Jobs until you set it Open again.") + "</p>" : "";
     const docButtons = docs.map((d, i) => '<button type="button" class="admin-doc" data-doc="' + index + ":" + i + '">Open ' + esc(d.name) + "</button>").join("");
-    return '<article class="admin-card"><div class="admin-card-head"><div><h3>' + esc(titleFor(row, kind)) + '</h3><p class="admin-meta">' + esc([row.role_needed || row.role_applied, row.city, when].filter(Boolean).join(" | ")) + '</p></div><span class="admin-badge' + adminBadgeClass + '">' + esc(statusLabel(status)) + '</span></div>' +
+    return '<article class="admin-card"><div class="admin-card-head"><div><h3>' + esc(titleFor(row, kind)) + '</h3><p class="admin-meta">' + esc([row.role_needed || row.role_applied, row.city, when].filter(Boolean).join(" | ")) + '</p></div><span class="admin-badge' + adminBadgeClass + '">' + esc(needsReview ? "Edited, review needed" : statusLabel(status)) + '</span></div>' + editAlert +
       '<div class="admin-fields">' + fieldsFor(row, kind).map(([k, v]) => '<div class="admin-field"><strong>' + esc(k) + "</strong><span>" + esc(v) + "</span></div>").join("") + "</div>" +
       '<div class="admin-actions"><label>Status <select data-status="' + kind + ":" + index + '">' + options + '</select></label>' +
       (kind === "staff" ? '<label class="admin-verified"><input type="checkbox" data-verified="staff:' + index + '"' + (row.verified_badge ? " checked" : "") + '> Green Verified badge on main display</label>' : "") +
@@ -1096,13 +1116,14 @@ if (adminDashboard) {
   }
   function render() {
     const q = (searchEl.value || "").trim().toLowerCase();
-    const c = clients.map((r, i) => [r, i]).filter(([r]) => matches(r, "client", q));
-    const s = staff.map((r, i) => [r, i]).filter(([r]) => matches(r, "staff", q));
+    const editedFirst = (a, b) => (b[0].needs_review ? 1 : 0) - (a[0].needs_review ? 1 : 0);
+    const c = clients.map((r, i) => [r, i]).filter(([r]) => matches(r, "client", q)).sort(editedFirst);
+    const s = staff.map((r, i) => [r, i]).filter(([r]) => matches(r, "staff", q)).sort(editedFirst);
     document.getElementById("admin-clients").innerHTML = c.length ? c.map(([r, i]) => card(r, "client", i)).join("") : '<div class="admin-empty">No client requirements found.</div>';
     document.getElementById("admin-staff").innerHTML = s.length ? s.map(([r, i]) => card(r, "staff", i)).join("") : '<div class="admin-empty">No staff applications found.</div>';
     document.getElementById("admin-client-count").textContent = clients.length;
     document.getElementById("admin-staff-count").textContent = staff.length;
-    document.getElementById("admin-new-count").textContent = [...clients, ...staff].filter((r) => ["new", "open", "pending", ""].includes(r.status || "")).length;
+    document.getElementById("admin-new-count").textContent = [...clients, ...staff].filter((r) => r.needs_review || ["new", "pending", ""].includes(r.status || "")).length;
   }
   async function load() {
     statusEl.hidden = false;
@@ -1547,16 +1568,20 @@ if (adminDashboard) {
         const verifiedEl = kind === "staff" ? adminDashboard.querySelector('[data-verified="staff:' + index + '"]') : null;
         const verified = verifiedEl ? verifiedEl.checked : false;
         save.disabled = true;
-        const payload = kind === "staff" ? { status: value, verified_badge: verified } : { status: value };
+        const payload = kind === "staff" ? { status: value, verified_badge: verified, needs_review: false } : { status: value, needs_review: false };
         let result = await supabase.from(table).update(payload).eq("id", row.id).select("id");
         let badgeNote = "";
-        if (result.error && kind === "staff" && unknownColumn(result.error) === "verified_badge") {
-          result = await supabase.from(table).update({ status: value }).eq("id", row.id).select("id");
-          badgeNote = " Verified badge option needs the database update before it can save.";
+        for (let attempt = 0; attempt < 4 && result.error; attempt++) {
+          const column = unknownColumn(result.error);
+          if (!column || !(column in payload)) break;
+          delete payload[column];
+          if (column === "verified_badge") badgeNote = " Verified badge option needs the database update before it can save.";
+          result = await supabase.from(table).update(payload).eq("id", row.id).select("id");
         }
         if (result.error) throw result.error;
         if (!result.data || !result.data.length) throw new Error("Status could not be saved for this record.");
         row.status = value;
+        row.needs_review = false;
         if (kind === "staff" && !badgeNote) row.verified_badge = verified;
         statusEl.textContent = "Status saved as " + statusLabel(value) + "." +
           (kind === "staff" && value === "approved" ? (verified ? " This profile now shows on the main display with the green Verified Staff badge." : " This profile now shows on the main display with the yellow Approved profile badge.") : kind === "staff" && value === "placed" ? " This profile now shows on the Hired page with safe public details only." : "") +
@@ -1618,7 +1643,7 @@ if (accountDashboard) {
   const label = (k) => k.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
   const statusLabel = (st) => st === "placed" ? "Hired" : label(st);
   function card(row, kind) {
-    const skip = new Set(["id", "client_id", "applicant_id", "requirement_id", "documents", "document_path", "status", "created_at", "updated_at", "cnic", "date_of_birth", "guarantor_phone", "location_latitude", "location_longitude", "location_accuracy", "location_captured_at", "first_name", "second_name", "preferred_age_min", "preferred_age_max", "submission_id"]);
+    const skip = new Set(["id", "client_id", "applicant_id", "requirement_id", "documents", "document_path", "status", "created_at", "updated_at", "cnic", "date_of_birth", "guarantor_phone", "location_latitude", "location_longitude", "location_accuracy", "location_captured_at", "first_name", "second_name", "preferred_age_min", "preferred_age_max", "submission_id", "needs_review", "edited_at"]);
     const fieldRows = Object.entries(row).filter(([k, v]) => !skip.has(k) && v != null && v !== "")
       .filter(([k]) => !(k === "employment_type" && row.duty_type))
       .filter(([k]) => !((k === "salary_min" || k === "salary_max") && row.offered_salary))
@@ -1632,8 +1657,8 @@ if (accountDashboard) {
     }
     const fields = fieldRows.map(([k, v]) => '<div class="admin-field"><strong>' + esc(k) + "</strong><span>" + esc(v) + "</span></div>").join("");
     const statusNote = kind === "client"
-      ? (["placed", "closed"].includes(row.status) ? "This job is hidden from the New Jobs display." : "This job shows on the New Jobs display with your name and contact details hidden.")
-      : (row.status === "approved" ? (row.verified_badge ? "Your profile shows on the main display with the green Verified Staff badge." : "Your profile shows on the main display with the yellow Approved profile badge.") : row.status === "placed" ? "Congratulations. Your profile now shows on the Hired page with safe public details only." : "Our office will review your application and update the status here.");
+      ? (row.status === "pending" ? "Your edited requirement is with our office for review. It will show on New Jobs again after the office approves it." : ["placed", "closed"].includes(row.status) ? "This job is hidden from the New Jobs display." : "This job shows on the New Jobs display with your name and contact details hidden.")
+      : (row.status === "approved" ? (row.verified_badge ? "Your profile shows on the main display with the green Verified Staff badge." : "Your profile shows on the main display with the yellow Approved profile badge.") : row.status === "placed" ? "Congratulations. Your profile now shows on the Hired page with safe public details only." : "Your profile is with our office for review. The badge stays removed until the office approves your profile again.");
     const title = row.title || row.role_needed || row.role_applied || (kind === "client" ? "Staff requirement" : "Job application");
     const when = row.created_at ? new Date(row.created_at).toLocaleString() : "";
     const edit = kind === "client" ? "../hire/?edit=" + encodeURIComponent(row.id) : "../apply/?edit=" + encodeURIComponent(row.id);
