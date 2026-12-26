@@ -1015,7 +1015,7 @@ if (adminDashboard) {
   let clients = [];
   let staff = [];
   let profiles = {};
-  const STATUSES = { client: ["open", "pending", "reviewing", "contacted", "shortlisted", "matched", "placed", "closed"], staff: ["pending", "reviewing", "contacted", "shortlisted", "approved", "rejected", "placed", "closed"] };
+  const STATUSES = { client: ["open", "pending", "reviewing", "contacted", "shortlisted", "matched", "placed", "closed"], staff: ["pending", "reviewing", "contacted", "shortlisted", "approved", "rejected", "blacklisted", "placed", "closed"] };
   const DOC_LABELS = { cnic_front: "CNIC front", cnic_back: "CNIC back", photo: "Photo", electricity_bill: "Electricity bill", driving_licence: "Driving licence", police_certificate: "Police character certificate" };
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const label = (k) => ({home_city:"From home city",job_city:"Want job in city"}[k] || k.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()));
@@ -1122,7 +1122,7 @@ if (adminDashboard) {
       '<button type="button" data-save="' + kind + ":" + index + '">' + (kind === "staff" ? "Save status and badge" : "Save status") + "</button>" +
       '<button type="button" data-pdf="' + kind + ":" + index + '">Download full PDF record</button>' + docButtons +
       (kind === "staff"
-        ? '<p class="admin-save-help"><strong>How to use Save status and badge.</strong> Choose the status first. Tick the green Verified badge box only when verification is complete. Then press Save status and badge. Approved profiles show on the main display. Hired profiles show on the Hired page. With the box ticked the public badge is green. Without the tick the public badge is yellow and says Approved profile. Nothing changes until you press save.</p>'
+        ? '<p class="admin-save-help"><strong>How to use Save status and badge.</strong> Choose the status first. Tick the green Verified badge box only when verification is complete. Then press Save status and badge. Approved profiles show on the main display. Hired profiles show on the Staff Status page. Rejected and blacklisted profiles stay hidden and are counted without names. With the box ticked the public badge is green. Without the tick the public badge is yellow and says Approved profile. Nothing changes until you press save.</p>'
         : '<p class="admin-save-help"><strong>How to use Save status.</strong> Choose the status first, then press Save status. Open and other active statuses show this job on the New Jobs display with client name and contact details hidden. Hired or Closed hides the job from the display. Nothing changes until you press save.</p>') +
       "</div></article>";
   }
@@ -1356,7 +1356,7 @@ if (adminDashboard) {
     text(M + 80, H - 68, 12, kind === "client" ? "Client Requirement Record" : "Staff Application Record", false, "0.75 0.88 1");
     text(W - 210, H - 46, 11, "Status: " + statusLabel(row.status || (kind === "client" ? "open" : "pending")), true, "1 1 1");
     text(W - 210, H - 68, 10, kind === "staff"
-      ? (row.status === "approved" ? (row.verified_badge ? "Green Verified Staff" : "Yellow Approved profile") : row.status === "placed" ? "Shown on Hired page" : "Not on main display")
+      ? (row.status === "approved" ? (row.verified_badge ? "Green Verified Staff" : "Yellow Approved profile") : row.status === "placed" ? "Shown on Staff Status page" : "Not on main display")
       : (["placed", "closed"].includes(row.status) ? "Hidden from New Jobs" : "Shown on New Jobs"), false, "0.75 0.88 1");
     y = H - 132;
     wrapText(titleFor(row, kind), 42).forEach((line) => { ensure(28); text(M, y, 19, line, true, "0.03 0.18 0.30"); y -= 24; });
@@ -1578,7 +1578,7 @@ if (adminDashboard) {
         const table = kind === "client" ? "client_requirements" : "staff_applications";
         const value = adminDashboard.querySelector('[data-status="' + kind + ":" + index + '"]').value;
         const verifiedEl = kind === "staff" ? adminDashboard.querySelector('[data-verified="staff:' + index + '"]') : null;
-        const verified = verifiedEl ? verifiedEl.checked : false;
+        const verified = verifiedEl && ["approved", "placed"].includes(value) ? verifiedEl.checked : false;
         save.disabled = true;
         const payload = kind === "staff" ? { status: value, verified_badge: verified, needs_review: false } : { status: value, needs_review: false };
         let result = await supabase.from(table).update(payload).eq("id", row.id).select("id");
@@ -1596,7 +1596,7 @@ if (adminDashboard) {
         row.needs_review = false;
         if (kind === "staff" && !badgeNote) row.verified_badge = verified;
         statusEl.textContent = "Status saved as " + statusLabel(value) + "." +
-          (kind === "staff" && value === "approved" ? (verified ? " This profile now shows on the main display with the green Verified Staff badge." : " This profile now shows on the main display with the yellow Approved profile badge.") : kind === "staff" && value === "placed" ? " This profile now shows on the Hired page with safe public details only." : "") +
+          (kind === "staff" && value === "approved" ? (verified ? " This profile now shows on the main display with the green Verified Staff badge." : " This profile now shows on the main display with the yellow Approved profile badge.") : kind === "staff" && value === "placed" ? " This profile now shows on the Staff Status page with safe public details only." : kind === "staff" && ["rejected", "blacklisted"].includes(value) ? " This profile is hidden from public display and counted without a name." : "") +
           (kind === "client" ? (["placed", "closed"].includes(value) ? " This job is now hidden from the New Jobs display." : " This job shows on the New Jobs display with client name and contact details hidden.") : "") +
           badgeNote;
         render();
@@ -1671,7 +1671,7 @@ if (accountDashboard) {
     const fields = fieldRows.map(([k, v]) => '<div class="admin-field"><strong>' + esc(k) + "</strong><span>" + esc(v) + "</span></div>").join("");
     const statusNote = kind === "client"
       ? (row.status === "pending" ? "Your edited requirement is with our office for review. It will show on New Jobs again after the office approves it." : ["placed", "closed"].includes(row.status) ? "This job is hidden from the New Jobs display." : "This job shows on the New Jobs display with your name and contact details hidden.")
-      : (row.status === "approved" ? (row.verified_badge ? "Your profile shows on the main display with the green Verified Staff badge." : "Your profile shows on the main display with the yellow Approved profile badge.") : row.status === "placed" ? "Congratulations. Your profile now shows on the Hired page with safe public details only." : "Your profile is with our office for review. The badge stays removed until the office approves your profile again.");
+      : (row.status === "approved" ? (row.verified_badge ? "Your profile shows on the main display with the green Verified Staff badge." : "Your profile shows on the main display with the yellow Approved profile badge.") : row.status === "placed" ? "Congratulations. Your profile now shows on the Staff Status page with safe public details only." : "Your profile is with our office for review. The badge stays removed until the office approves your profile again.");
     const title = row.title || row.role_needed || row.role_applied || (kind === "client" ? "Staff requirement" : "Job application");
     const when = row.created_at ? new Date(row.created_at).toLocaleString() : "";
     const edit = kind === "client" ? "../hire/?edit=" + encodeURIComponent(row.id) : "../apply/?edit=" + encodeURIComponent(row.id);
@@ -1854,6 +1854,30 @@ if (accountDashboard) {
     return fetch(primary, { headers }).then((res) => res.ok ? res.json() : fetch(fallback, { headers }).then((r) => (r.ok ? r.json() : [])));
   }
   if (hiredGrid) {
+    const setCount = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = Number(value || 0).toLocaleString("en-PK"); };
+    fetch(config.url + "/rest/v1/public_staff_status_counts?select=available_count,verification_pending_count,hired_count,rejected_count,blacklisted_count", { headers: { apikey: config.anonKey, Authorization: "Bearer " + config.anonKey } })
+      .then((res) => res.ok ? res.json() : [])
+      .then((rows) => {
+        const row = Array.isArray(rows) ? rows[0] : null;
+        if (!row) throw new Error("counts unavailable");
+        setCount("status-available-count", row.available_count);
+        setCount("status-pending-count", row.verification_pending_count);
+        setCount("status-hired-count", row.hired_count);
+        setCount("status-rejected-count", row.rejected_count);
+        setCount("status-blacklisted-count", row.blacklisted_count);
+      })
+      .catch(() => {
+        // Before the counts SQL runs, show only counts that can be
+        // read from safe public views. Other groups stay at zero
+        // rather than exposing names or private rows.
+        Promise.all([fetchRows(url, urlOld), fetchRows(config.url + "/rest/v1/public_hired_profiles?select=id", config.url + "/rest/v1/public_hired_profiles?select=id")]).then(([available, hired]) => {
+          setCount("status-available-count", Array.isArray(available) ? available.length : 0);
+          setCount("status-pending-count", 0);
+          setCount("status-hired-count", Array.isArray(hired) ? hired.length : 0);
+          setCount("status-rejected-count", 0);
+          setCount("status-blacklisted-count", 0);
+        });
+      });
     const hiredUrl = config.url + "/rest/v1/public_hired_profiles?select=" + staffSelect.replace("expected_salary,", "") + "&order=created_at.desc&limit=100";
     const hiredUrlOld = config.url + "/rest/v1/public_hired_profiles?select=" + staffSelectOld.replace("expected_salary,", "") + "&order=created_at.desc&limit=100";
     fetchRows(hiredUrl, hiredUrlOld)
