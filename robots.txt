@@ -2,4 +2,40 @@ User-agent: *
 Allow: /
 Disallow: /admin/
 Disallow: /account/
+
+User-agent: GPTBot
+Allow: /
+Disallow: /admin/
+Disallow: /account/
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /admin/
+Disallow: /account/
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /admin/
+Disallow: /account/
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /admin/
+Disallow: /account/
+
+User-agent: Claude-SearchBot
+Allow: /
+Disallow: /admin/
+Disallow: /account/
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /admin/
+Disallow: /account/
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /admin/
+Disallow: /account/
+
 Sitemap: https://www.easyhiringpakistan.com/sitemap.xml
