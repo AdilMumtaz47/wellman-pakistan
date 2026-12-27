@@ -552,6 +552,53 @@ async function updateHeaderAuth() {
 }
 updateHeaderAuth();
 
+// Anonymous online count for the admin panel. Only a random session
+// number, signed in state and last seen time are sent. No name,
+// email, phone, page address or internet address is sent or stored.
+// The admin page marks itself so the office is not counted as a
+// visitor. If the database step has not run yet, this fails quietly
+// and the website keeps working as normal.
+async function presenceHeartbeat() {
+  if (!configured || document.visibilityState === "hidden") return;
+  try {
+    let sessionId = "";
+    try { sessionId = sessionStorage.getItem("easyHiringPresenceId") || ""; } catch (error) {}
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionId)) {
+      sessionId = window.crypto && crypto.randomUUID
+        ? crypto.randomUUID()
+        : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+            const r = Math.random() * 16 | 0;
+            return (c === "x" ? r : (r & 0x3 | 0x8)).toString(16);
+          });
+      try { sessionStorage.setItem("easyHiringPresenceId", sessionId); } catch (error) {}
+    }
+    let token = config.anonKey;
+    try {
+      const supabase = await getClient();
+      const { data } = await supabase.auth.getSession();
+      if (data && data.session && data.session.access_token) token = data.session.access_token;
+    } catch (error) {}
+    await fetch(config.url + "/rest/v1/rpc/presence_heartbeat", {
+      method: "POST",
+      headers: {
+        "apikey": config.anonKey,
+        "Authorization": "Bearer " + token,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        p_session_id: sessionId,
+        p_is_admin_page: Boolean(document.getElementById("admin-dashboard"))
+      }),
+      keepalive: true
+    });
+  } catch (error) {}
+}
+presenceHeartbeat();
+setInterval(presenceHeartbeat, 30000);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") presenceHeartbeat();
+});
+
 // Sign up first, then sign in with the same account. After sign in,
 // return to the hire or apply form that sent the person here.
 const accountForm = document.getElementById("account-form");
@@ -1194,6 +1241,28 @@ if (adminDashboard) {
     if (!p.error) statusEl.textContent = "Signed in as admin. Records loaded.";
     render();
   }
+  let presenceTimer = null;
+  async function loadPresence() {
+    const note = document.getElementById("admin-presence-note");
+    const setCount = (id, value) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = Number(value || 0).toLocaleString();
+    };
+    try {
+      const { data, error } = await supabase.rpc("admin_presence_counts");
+      if (error) throw error;
+      const row = Array.isArray(data) ? data[0] : data;
+      if (!row) throw new Error("No count returned");
+      setCount("admin-online-count", row.online_now);
+      setCount("admin-signedin-count", row.signed_in_now);
+      setCount("admin-visitor-count", row.visitors_now);
+      setCount("admin-active-today-count", row.active_today);
+      setCount("admin-signedin-today-count", row.signed_in_today);
+      if (note) note.textContent = "Updated " + new Date().toLocaleTimeString() + ". Online means seen in the last two minutes. This admin page is not counted, and no visitor name or contact detail is shown.";
+    } catch (error) {
+      if (note) note.textContent = "Online count setup is being finished. Records below still work as normal, and no visitor name or contact detail is shown.";
+    }
+  }
   function pdfEscape(text) {
     // The built in PDF font is Latin only. Urdu script is named as
     // such instead of silently vanishing from the record.
@@ -1661,7 +1730,7 @@ if (adminDashboard) {
     }
   });
   searchEl.addEventListener("input", render);
-  document.getElementById("admin-refresh").addEventListener("click", () => load().catch((e) => { statusEl.textContent = "Records could not load. " + e.message; }));
+  document.getElementById("admin-refresh").addEventListener("click", () => { loadPresence(); load().catch((e) => { statusEl.textContent = "Records could not load. " + e.message; }); });
   (async () => {
     try {
       if (!configured) { statusEl.textContent = "Account setup is being finished. Please try again shortly."; return; }
@@ -1678,6 +1747,9 @@ if (adminDashboard) {
         return;
       }
       await load();
+      await loadPresence();
+      if (presenceTimer) clearInterval(presenceTimer);
+      presenceTimer = setInterval(loadPresence, 30000);
     } catch (error) {
       statusEl.textContent = "Admin check did not work. " + ((error && error.message) || "Please sign in again.");
     }
