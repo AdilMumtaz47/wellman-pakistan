@@ -258,7 +258,7 @@ async function sendOtpDirect(email, role, signup) {
   return postJsonWithRetries(url,
     { email, create_user: signup, data: otpMetadata(role) },
     { "apikey": config.anonKey, "Authorization": "Bearer " + config.anonKey, "Content-Type": "application/json" },
-    3);
+    1);
 }
 async function sendOtpViaSite(email, role, signup) {
   // Permanent fallback for phones where the direct Supabase address is
@@ -268,42 +268,44 @@ async function sendOtpViaSite(email, role, signup) {
   return postJsonWithRetries(window.location.origin + "/api/auth-code",
     { action: "send", email, create_user: signup, data: otpMetadata(role) },
     { "Content-Type": "application/json" },
-    2);
+    1);
 }
 async function sendOtp(supabase, email, role, signup) {
-  // Direct first, own domain second, library last. A validation error
-  // is shown at once with no second code sent, because a second code
-  // would replace the first one.
+  // Own domain first, one attempt only. Automatic resends were the
+  // stuck user cause, each new code invalidates the previous code,
+  // so a person entering the first email code always failed. The
+  // own domain route also avoids VPN and in app browser blocks on
+  // the direct Supabase address. Direct is only a fallback when the
+  // own domain request itself cannot reach the server, and the
+  // library is never used to resend for the same reason.
   try {
-    return await sendOtpDirect(email, role, signup);
+    return await sendOtpViaSite(email, role, signup);
   } catch (error) {
-    const retryable = isNetworkError(error) || (error && (error.status >= 500 || error.status === 429));
+    const retryable = isNetworkError(error) || (error && error.status >= 500);
     if (!retryable) throw error;
-    try {
-      return await sendOtpViaSite(email, role, signup);
-    } catch (siteError) {
-      const siteRetryable = isNetworkError(siteError) || (siteError && siteError.status >= 500);
-      if (!siteRetryable || !supabase) throw siteError;
-    }
+    return sendOtpDirect(email, role, signup);
   }
-  const { error } = await supabase.auth.signInWithOtp({
-    email,
-    options: {
-      shouldCreateUser: signup,
-      emailRedirectTo: window.location.origin + "/sign-in/",
-      data: otpMetadata(role)
-    }
-  });
-  if (error) throw error;
 }
 async function verifyOtp(supabase, email, token, signup) {
   const cleanToken = String(token || "").replace(/\D/g, "");
-  // A code can be consumed and a session created even when a duplicate
-  // submit or a slow response makes Supabase report the token as expired.
-  // Always trust a matching live session over that stale error.
-  const existing = await currentUser(supabase);
-  if (existing && (!existing.email || existing.email.toLowerCase() === email.toLowerCase())) {
-    return existing;
+  const existing = await currentUser(supabase).catch(() => null);
+  if (existing && (!existing.email || existing.email.toLowerCase() === email.toLowerCase())) return existing;
+  // Check through our own domain first, same reason as sending.
+  // Direct library check stays as fallback on network failure.
+  try {
+    const data = await postJsonWithRetries(window.location.origin + "/api/auth-code",
+      { action: "verify", email, token: cleanToken, create_user: signup },
+      { "Content-Type": "application/json" }, 1);
+    if (data && data.access_token && data.refresh_token) {
+      const { data: sessionData, error: sessionError } = await supabase.auth.setSession({
+        access_token: data.access_token, refresh_token: data.refresh_token
+      });
+      if (!sessionError && sessionData && sessionData.user) return sessionData.user;
+      if (data.user) return data.user;
+    }
+    throw new Error("The code could not be verified. Please request a new code.");
+  } catch (siteError) {
+    if (!isNetworkError(siteError) && !(siteError && siteError.status >= 500)) throw siteError;
   }
   const types = signup ? ["email", "signup"] : ["email"];
   let lastError = null;
@@ -311,26 +313,9 @@ async function verifyOtp(supabase, email, token, signup) {
     const { data, error } = await supabase.auth.verifyOtp({ email, token: cleanToken, type });
     if (!error && data && data.user) return data.user;
     lastError = error;
-    const sessionUser = await currentUser(supabase);
-    if (sessionUser && (!sessionUser.email || sessionUser.email.toLowerCase() === email.toLowerCase())) {
-      return sessionUser;
-    }
+    const sessionUser = await currentUser(supabase).catch(() => null);
+    if (sessionUser && (!sessionUser.email || sessionUser.email.toLowerCase() === email.toLowerCase())) return sessionUser;
     if (!/expired|invalid|token|otp/i.test((error && error.message) || "")) break;
-  }
-  if (lastError && isNetworkError(lastError)) {
-    // Same own domain fallback for checking the code, then hand the
-    // session to the library so the rest of the site works as normal.
-    const data = await postJsonWithRetries(window.location.origin + "/api/auth-code",
-      { action: "verify", email, token: cleanToken, create_user: signup },
-      { "Content-Type": "application/json" }, 2);
-    if (data && data.access_token && data.refresh_token) {
-      const { data: sessionData, error: sessionError } = await supabase.auth.setSession({
-        access_token: data.access_token,
-        refresh_token: data.refresh_token
-      });
-      if (!sessionError && sessionData && sessionData.user) return sessionData.user;
-      if (data.user) return data.user;
-    }
   }
   throw lastError || new Error("The code could not be verified. Please request a new code.");
 }
@@ -1205,7 +1190,7 @@ if (adminDashboard) {
       '<div class="admin-actions"><label>Status <select data-status="' + kind + ":" + index + '">' + options + '</select></label>' +
       (kind === "staff" ? '<label class="admin-verified"><input type="checkbox" data-verified="staff:' + index + '"' + (row.verified_badge ? " checked" : "") + '> Green Verified badge on main display</label>' : "") +
       '<button type="button" data-save="' + kind + ":" + index + '">' + (kind === "staff" ? "Save status and badge" : "Save status") + "</button>" +
-      '<button type="button" data-pdf="' + kind + ":" + index + '">Download full PDF record</button>' + docButtons +
+       '<button type="button" data-pdf="' + kind + ":" + index + '">Download full PDF record</button>' + docButtons + '<button type="button" class="admin-delete" data-delete="' + kind + ":" + index + '">' + (kind === "staff" ? "Delete this profile" : "Delete this record") + "</button>" +
       (kind === "staff"
         ? '<p class="admin-save-help"><strong>How to use Save status and badge.</strong> Choose the status first. Tick the green Verified badge box only when verification is complete. Then press Save status and badge. Approved profiles show on the main display. Hired profiles show on the Staff Status page. Rejected and blacklisted profiles stay hidden and are counted without names. With the box ticked the public badge is green. Without the tick the public badge is yellow and says Approved profile. Nothing changes until you press save.</p>'
         : '<p class="admin-save-help"><strong>How to use Save status.</strong> Choose the status first, then press Save status. Open and other active statuses show this job on the New Jobs display with client name and contact details hidden. Hired or Closed hides the job from the display. Nothing changes until you press save.</p>') +
@@ -1678,6 +1663,7 @@ if (adminDashboard) {
     const save = event.target.closest("[data-save]");
     const pdf = event.target.closest("[data-pdf]");
     const doc = event.target.closest("[data-doc]");
+    const del = event.target.closest("[data-delete]");
     try {
       if (save) {
         const [kind, index] = save.dataset.save.split(":");
@@ -1707,6 +1693,25 @@ if (adminDashboard) {
           (kind === "client" ? (["placed", "closed"].includes(value) ? " This job is now hidden from the New Jobs display." : " This job shows on the New Jobs display with client name and contact details hidden.") : "") +
           badgeNote;
         render();
+      } else if (del) {
+        const [kind, index] = del.dataset.delete.split(":");
+        const row = kind === "client" ? clients[index] : staff[index];
+        const name = titleFor(row, kind);
+        if (!window.confirm("Delete " + name + " permanently. This removes the record from admin, main display, Staff Status and counts. This cannot be undone.")) return;
+        if (!window.confirm("Final confirm. Delete " + name + " now.")) return;
+        del.disabled = true;
+        del.textContent = "Deleting";
+        const table = kind === "client" ? "client_requirements" : "staff_applications";
+        const { data, error } = await supabase.from(table).delete().eq("id", row.id).select("id");
+        if (error) throw error;
+        if (!data || !data.length) throw new Error("Delete was blocked. Please run the admin delete database update, then try again.");
+        if (kind === "staff") {
+          const paths = docPaths(row).map((d) => d.path).filter(Boolean);
+          if (paths.length) { try { await supabase.storage.from("documents").remove(paths); } catch (e) {} }
+          staff.splice(index, 1);
+        } else clients.splice(index, 1);
+        statusEl.textContent = name + " deleted permanently. It no longer shows in admin, main display, Staff Status or counts.";
+        render();
       } else if (pdf) {
         const [kind, index] = pdf.dataset.pdf.split(":");
         pdf.disabled = true;
@@ -1727,6 +1732,7 @@ if (adminDashboard) {
       if (save) save.disabled = false;
       if (pdf) pdf.disabled = false;
       if (doc) doc.disabled = false;
+      if (del) { del.disabled = false; del.textContent = "Delete this profile"; }
     }
   });
   searchEl.addEventListener("input", render);

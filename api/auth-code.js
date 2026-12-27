@@ -9,8 +9,13 @@ const SUPABASE_URL = "https://zynkinynudebmebtyfxc.supabase.co";
 const PUBLISHABLE_KEY = "sb_publishable_rplhQ6axFRKQuOM1iLU-eQ_HNxUb-78";
 
 async function forward(path, body) {
-  const response = await fetch(SUPABASE_URL + path, {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  let response;
+  try {
+  response = await fetch(SUPABASE_URL + path, {
     method: "POST",
+    signal: controller.signal,
     headers: {
       "apikey": PUBLISHABLE_KEY,
       "Authorization": "Bearer " + PUBLISHABLE_KEY,
@@ -18,6 +23,7 @@ async function forward(path, body) {
     },
     body: JSON.stringify(body)
   });
+  } finally { clearTimeout(timer); }
   let data = {};
   try { data = await response.json(); } catch (error) {}
   return { status: response.status, data };
