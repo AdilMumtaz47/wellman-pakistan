@@ -2054,6 +2054,8 @@ if (accountDashboard) {
         const clear = document.getElementById("staff-filter-clear");
         const params = new URLSearchParams(window.location.search);
         if (fields.category && params.get("category")) fields.category.value = params.get("category");
+        if (fields.salary && params.get("salary")) fields.salary.value = params.get("salary");
+        if (fields.age && params.get("age")) fields.age.value = params.get("age");
         if (fields.city && params.get("city")) fields.city.value = params.get("city");
         if (fields.homeCity && params.get("from")) fields.homeCity.value = params.get("from");
         function render() {
@@ -2267,6 +2269,8 @@ if (accountDashboard) {
         const clear = document.getElementById("job-filter-clear");
         const params = new URLSearchParams(window.location.search);
         if (fields.category && params.get("category")) fields.category.value = params.get("category");
+        if (fields.salary && params.get("salary")) fields.salary.value = params.get("salary");
+        if (fields.age && params.get("age")) fields.age.value = params.get("age");
         if (fields.city && params.get("city")) fields.city.value = params.get("city");
         function render() {
           const matched = rows.filter((row) =>
