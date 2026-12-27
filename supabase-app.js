@@ -212,55 +212,79 @@ function otpMetadata(role) {
     area: val("area") || undefined
   };
 }
-async function sendOtpDirect(email, role, signup) {
-  // Plain fetch fallback for sending the code. This works even when
-  // the sign in library itself failed to load on a mobile browser.
-  const url = config.url + "/auth/v1/otp?redirect_to=" +
-    encodeURIComponent(window.location.origin + "/sign-in/");
+async function postJsonWithRetries(url, payload, headers, attempts) {
   let lastError = null;
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
     try {
       const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-      const timer = controller ? setTimeout(() => controller.abort(), 12000) : null;
-      const response = await fetch(url, {
-        method: "POST",
-        headers: {
-          "apikey": config.anonKey,
-          "Authorization": "Bearer " + config.anonKey,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ email, create_user: signup, data: otpMetadata(role) }),
-        signal: controller ? controller.signal : undefined,
-        priority: "high"
-      });
-      if (timer) clearTimeout(timer);
-      if (response.ok) return;
+      const timer = controller ? setTimeout(() => controller.abort(), 15000) : null;
+      let response;
+      try {
+        response = await fetch(url, {
+          method: "POST",
+          headers,
+          body: JSON.stringify(payload),
+          signal: controller ? controller.signal : undefined,
+          credentials: "omit",
+          cache: "no-store"
+        });
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+      if (response.ok) {
+        let data = {};
+        try { data = await response.json(); } catch (e) {}
+        return data;
+      }
       let detail = {};
       try { detail = await response.json(); } catch (e) {}
       const message = detail.msg || detail.message || detail.error_description || detail.error || ("Code request failed " + response.status);
       const error = new Error(message);
       error.code = detail.error_code || detail.code;
-      if (response.status < 500) throw error;
+      error.status = response.status;
+      if (response.status < 500 && response.status !== 429) throw error;
       lastError = error;
     } catch (error) {
-      if (error && error.code && !isNetworkError(error)) throw error;
+      if (error && error.status && error.status < 500 && error.status !== 429) throw error;
       lastError = error;
     }
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    if (attempt < attempts - 1) await new Promise((resolve) => setTimeout(resolve, 700 * (attempt + 1)));
   }
   throw lastError || new Error("Failed to fetch");
 }
+async function sendOtpDirect(email, role, signup) {
+  const url = config.url + "/auth/v1/otp?redirect_to=" +
+    encodeURIComponent(window.location.origin + "/sign-in/");
+  return postJsonWithRetries(url,
+    { email, create_user: signup, data: otpMetadata(role) },
+    { "apikey": config.anonKey, "Authorization": "Bearer " + config.anonKey, "Content-Type": "application/json" },
+    3);
+}
+async function sendOtpViaSite(email, role, signup) {
+  // Permanent fallback for phones where the direct Supabase address is
+  // blocked by the in app browser, VPN, DNS or mobile network. This
+  // request stays on easyhiringpakistan.com, the same address that
+  // already loaded the page, so it works where direct requests fail.
+  return postJsonWithRetries(window.location.origin + "/api/auth-code",
+    { action: "send", email, create_user: signup, data: otpMetadata(role) },
+    { "Content-Type": "application/json" },
+    2);
+}
 async function sendOtp(supabase, email, role, signup) {
-  // Direct endpoint first. It skips library setup and session checks,
-  // so the email request leaves the browser as fast as possible.
-  // The library is only a fallback after a network or server failure.
-  // A validation error is shown at once, with no second code sent,
-  // because a second code would replace the first one.
+  // Direct first, own domain second, library last. A validation error
+  // is shown at once with no second code sent, because a second code
+  // would replace the first one.
   try {
     return await sendOtpDirect(email, role, signup);
   } catch (error) {
-    const retryable = isNetworkError(error) || /Code request failed 5\d\d/.test((error && error.message) || "");
-    if (!retryable || !supabase) throw error;
+    const retryable = isNetworkError(error) || (error && (error.status >= 500 || error.status === 429));
+    if (!retryable) throw error;
+    try {
+      return await sendOtpViaSite(email, role, signup);
+    } catch (siteError) {
+      const siteRetryable = isNetworkError(siteError) || (siteError && siteError.status >= 500);
+      if (!siteRetryable || !supabase) throw siteError;
+    }
   }
   const { error } = await supabase.auth.signInWithOtp({
     email,
@@ -292,6 +316,21 @@ async function verifyOtp(supabase, email, token, signup) {
       return sessionUser;
     }
     if (!/expired|invalid|token|otp/i.test((error && error.message) || "")) break;
+  }
+  if (lastError && isNetworkError(lastError)) {
+    // Same own domain fallback for checking the code, then hand the
+    // session to the library so the rest of the site works as normal.
+    const data = await postJsonWithRetries(window.location.origin + "/api/auth-code",
+      { action: "verify", email, token: cleanToken, create_user: signup },
+      { "Content-Type": "application/json" }, 2);
+    if (data && data.access_token && data.refresh_token) {
+      const { data: sessionData, error: sessionError } = await supabase.auth.setSession({
+        access_token: data.access_token,
+        refresh_token: data.refresh_token
+      });
+      if (!sessionError && sessionData && sessionData.user) return sessionData.user;
+      if (data.user) return data.user;
+    }
   }
   throw lastError || new Error("The code could not be verified. Please request a new code.");
 }
@@ -481,7 +520,6 @@ function warmAuthConnection() {
   try {
     fetch(config.url + "/auth/v1/health", {
       headers: { "apikey": config.anonKey },
-      priority: "low"
     }).catch(() => {});
   } catch (error) {}
 }
@@ -644,7 +682,7 @@ if (accountForm) {
       } else if (/invalid.*email|email.*invalid|unable to validate email/i.test(message)) {
         setStatus("Please check the email address and write it correctly, then tap the button again.");
       } else if (isNetworkError(error)) {
-        setStatus("Code could not be sent from this browser. Please open this page in Google Chrome, check your internet connection, turn off any VPN, refresh the page and tap the button again.");
+        setStatus("Your internet stopped the code request. We tried again automatically. Please turn off any VPN, switch between WiFi and mobile data, then tap the button again. If it still does not work, message our office on WhatsApp and we will help you.");
       } else if (!signup && /not found|signups not allowed/i.test(message)) {
         setStatus("This email does not have an account yet. Please sign up first, then sign in with the same account.");
       } else {
