@@ -1181,7 +1181,15 @@ if (adminDashboard) {
     const adminBadgeClass = kind === "staff" && status === "approved" ? (row.verified_badge ? " verified" : " approved-unverified") : "";
     const docs = docPaths(row);
     const editLine = String(row.description || row.experience || "").split("\n").find((line) => line.startsWith("Edited, office review needed:"));
-    const needsReview = Boolean(row.needs_review) || Boolean(editLine);
+    // The red alert must clear by itself once the office saves a
+    // status such as Approved. Saving clears needs_review, but the
+    // packed edit marker line stays in the record text, so the
+    // marker alone must never revive the alert. It only counts as
+    // a fallback for older records where needs_review is missing,
+    // and only while the record is still Pending, because an edit
+    // always returns the record to Pending and any later status
+    // means the office has already acted on it.
+    const needsReview = status === "pending" && (row.needs_review === true || (row.needs_review == null && Boolean(editLine)));
     const editedWhen = row.edited_at ? new Date(row.edited_at).toLocaleString() : editLine ? editLine.slice("Edited, office review needed:".length).trim() : "";
     const editAlert = needsReview ? '<p class="admin-edit-alert">Edited profile, office review needed' + (editedWhen ? " on " + esc(editedWhen) : "") + (kind === "staff" ? ". The badge is removed and this profile is hidden from the main display until you approve it again." : ". This job is hidden from New Jobs until you set it Open again.") + "</p>" : "";
     const docButtons = docs.map((d, i) => '<button type="button" class="admin-doc" data-doc="' + index + ":" + i + '">Open ' + esc(d.name) + "</button>").join("");
@@ -1673,7 +1681,14 @@ if (adminDashboard) {
         const verifiedEl = kind === "staff" ? adminDashboard.querySelector('[data-verified="staff:' + index + '"]') : null;
         const verified = verifiedEl && ["approved", "placed"].includes(value) ? verifiedEl.checked : false;
         save.disabled = true;
-        const payload = kind === "staff" ? { status: value, verified_badge: verified, needs_review: false } : { status: value, needs_review: false };
+        const payload = kind === "staff" ? { status: value, verified_badge: verified, needs_review: false, edited_at: null } : { status: value, needs_review: false, edited_at: null };
+        // Remove the packed edit marker line in the same save, so
+        // the red edited alert cannot come back on the next load
+        // after the office approves the edited profile or job.
+        const textField = kind === "staff" ? "experience" : "description";
+        const cleanedText = String(row[textField] || "").split("\n").filter((line) => !line.startsWith("Edited, office review needed:")).join("\n");
+        if (cleanedText !== String(row[textField] || "")) payload[textField] = cleanedText;
+        const wasEdited = Boolean(row.needs_review) || textField in payload;
         let result = await supabase.from(table).update(payload).eq("id", row.id).select("id");
         let badgeNote = "";
         for (let attempt = 0; attempt < 4 && result.error; attempt++) {
@@ -1687,10 +1702,13 @@ if (adminDashboard) {
         if (!result.data || !result.data.length) throw new Error("Status could not be saved for this record.");
         row.status = value;
         row.needs_review = false;
+        row.edited_at = null;
+        if (textField in payload) row[textField] = payload[textField];
         if (kind === "staff" && !badgeNote) row.verified_badge = verified;
         statusEl.textContent = "Status saved as " + statusLabel(value) + "." +
           (kind === "staff" && value === "approved" ? (verified ? " This profile now shows on the main display with the green Verified Staff badge." : " This profile now shows on the main display with the yellow Approved profile badge.") : kind === "staff" && value === "placed" ? " This profile now shows on the Staff Status page with safe public details only." : kind === "staff" && ["rejected", "blacklisted"].includes(value) ? " This profile is hidden from public display and counted without a name." : "") +
           (kind === "client" ? (["placed", "closed"].includes(value) ? " This job is now hidden from the New Jobs display." : " This job shows on the New Jobs display with client name and contact details hidden.") : "") +
+          (wasEdited ? " The red edited review alert is cleared." : "") +
           badgeNote;
         render();
       } else if (del) {
