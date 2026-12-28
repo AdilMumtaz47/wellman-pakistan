@@ -89,7 +89,7 @@ function rejectedDuplicateColumn(error) {
 const OPTIONAL_COLUMNS = new Set([
   "employment_type", "preferred_age_min", "preferred_age_max",
   "salary_max", "first_name", "second_name", "title",
-  "guarantor_name", "guarantor_relation", "guarantor_phone",
+  "guarantor_name", "guarantor_relation", "guarantor_phone", "reference_name", "reference_phone",
   "location_latitude", "location_longitude", "location_accuracy",
   "location_captured_at", "verified_badge", "office_job_name", "duty_preference",
   "needs_review", "edited_at"
@@ -454,6 +454,8 @@ async function savePhaseForm(supabase, user, kind, editId, existingDocs, submiss
       "Guarantor name: " + val("guarantor_name"),
       "Guarantor relation: " + val("guarantor_relation"),
       "Guarantor phone: " + val("guarantor_phone"),
+      "Reference introduced by: " + val("reference_name"),
+      val("reference_phone") ? "Reference phone: " + val("reference_phone") : "",
       val("location_latitude") ? "Location latitude: " + val("location_latitude") : "",
       val("location_longitude") ? "Location longitude: " + val("location_longitude") : "",
       val("location_accuracy") ? "Location accuracy metres: " + val("location_accuracy") : "",
@@ -464,6 +466,8 @@ async function savePhaseForm(supabase, user, kind, editId, existingDocs, submiss
     guarantor_name: val("guarantor_name"),
     guarantor_relation: val("guarantor_relation"),
     guarantor_phone: val("guarantor_phone"),
+    reference_name: val("reference_name"),
+    reference_phone: val("reference_phone") || undefined,
     location_latitude: val("location_latitude") ? Number(val("location_latitude")) : undefined,
     location_longitude: val("location_longitude") ? Number(val("location_longitude")) : undefined,
     location_accuracy: val("location_accuracy") ? Number(val("location_accuracy")) : undefined,
@@ -839,6 +843,8 @@ if (phaseForm) {
           set("guarantor_name", row.guarantor_name || packed(row.experience, "Guarantor name"));
           set("guarantor_relation", row.guarantor_relation || packed(row.experience, "Guarantor relation"));
           set("guarantor_phone", row.guarantor_phone || packed(row.experience, "Guarantor phone"));
+          set("reference_name", row.reference_name || packed(row.experience, "Reference introduced by"));
+          set("reference_phone", row.reference_phone || packed(row.experience, "Reference phone"));
           set("location_latitude", row.location_latitude || packed(row.experience, "Location latitude"));
           set("location_longitude", row.location_longitude || packed(row.experience, "Location longitude"));
           set("location_accuracy", row.location_accuracy || packed(row.experience, "Location accuracy metres"));
@@ -905,6 +911,7 @@ if (phaseForm) {
     };
     normalizePhoneField("phone");
     normalizePhoneField("guarantor_phone");
+    normalizePhoneField("reference_phone");
     let existingDocs = {};
     try { existingDocs = JSON.parse(phaseForm.dataset.existingDocs || "{}"); } catch (e) {}
     if (kind === "staff") {
@@ -926,6 +933,8 @@ if (phaseForm) {
       if (!val("guarantor_name")) { fail("Please write the guarantor name.", "guarantor_name"); return; }
       if (!val("guarantor_relation")) { fail("Please write your relation with the guarantor.", "guarantor_relation"); return; }
       if (!/^03[0-9]{2}-[0-9]{7}$/.test(val("guarantor_phone"))) { fail("Please write the guarantor phone number like 0300-1234567.", "guarantor_phone"); return; }
+      if (!val("reference_name")) { fail("Please write who introduced you in the Reference section.", "reference_name"); return; }
+      if (val("reference_phone") && !/^03[0-9]{2}-[0-9]{7}$/.test(val("reference_phone"))) { fail("Please write the reference phone number like 0300-1234567, or leave it empty.", "reference_phone"); return; }
       for (const [id, labelText] of [["cnic_front", "CNIC front side"], ["cnic_back", "CNIC back side"], ["photo", "recent photo"], ["electricity_bill", "house electricity bill"]]) {
         const input = document.getElementById(id);
         if ((!input || !input.files.length) && !existingDocs[id]) {
@@ -1149,6 +1158,10 @@ if (adminDashboard) {
       const jobCity = row.job_city || packedStaff("Want job in city") || row.city;
       if (homeCity && !fields.some(([k]) => k === "From home city")) fields.splice(1, 0, ["From home city", homeCity]);
       if (jobCity && !fields.some(([k]) => k === "Want job in city")) fields.splice(homeCity ? 2 : 1, 0, ["Want job in city", jobCity]);
+      const refName = row.reference_name || packedStaff("Reference introduced by");
+      const refPhone = row.reference_phone || packedStaff("Reference phone");
+      if (refName && !fields.some(([k]) => k === "Reference Name")) fields.push(["Reference, introduced by", refName]);
+      if (refPhone && !fields.some(([k]) => k === "Reference Phone")) fields.push(["Reference phone", refPhone]);
       const expField = fields.find(([k]) => k === "Experience");
       if (expField) expField[1] = String(row.experience || "").split("\nQualifications:")[0].trim();
     }
@@ -1419,6 +1432,10 @@ if (adminDashboard) {
         ["Guarantor name", row.guarantor_name || packedVal("Guarantor name")],
         ["Relation", row.guarantor_relation || packedVal("Guarantor relation")],
         ["Guarantor phone", row.guarantor_phone || packedVal("Guarantor phone")]
+      ]]);
+      sections.push(["Reference", [
+        ["Introduced by", row.reference_name || packedVal("Reference introduced by")],
+        ["Reference phone", row.reference_phone || packedVal("Reference phone")]
       ]]);
     } else {
       sections.push(["Requirement details", fieldsFor(row, kind)]);
@@ -1802,6 +1819,13 @@ if (accountDashboard) {
       const salaryIndex = fieldRows.findIndex(([k]) => k === "Offered Salary");
       fieldRows.splice(salaryIndex >= 0 ? salaryIndex + 1 : fieldRows.length, 0, ["Preferred age", age]);
     }
+    if (kind === "staff") {
+      const packedAcc = (t) => { const l = String(row.experience || "").split("\n").find((x) => x.startsWith(t + ":")); return l ? l.slice(t.length + 1).trim() : ""; };
+      const refName = row.reference_name || packedAcc("Reference introduced by");
+      const refPhone = row.reference_phone || packedAcc("Reference phone");
+      if (refName && !fieldRows.some(([k]) => k === "Reference Name")) fieldRows.push(["Reference, introduced by", refName]);
+      if (refPhone && !fieldRows.some(([k]) => k === "Reference Phone")) fieldRows.push(["Reference phone", refPhone]);
+    }
     const fields = fieldRows.map(([k, v]) => '<div class="admin-field"><strong>' + esc(k) + "</strong><span>" + esc(v) + "</span></div>").join("");
     const statusNote = kind === "client"
       ? (row.status === "pending" ? "Your edited requirement is with our office for review. It will show on New Jobs again after the office approves it." : ["placed", "closed"].includes(row.status) ? "This job is hidden from the New Jobs display." : "This job shows on the New Jobs display with your name and contact details hidden.")
@@ -1884,7 +1908,7 @@ if (accountDashboard) {
   }
   function cleanExperience(text) {
     return String(text || "").split(/\n+/).map((line) => line.trim())
-      .filter((line) => line && !/^(qualifications|office job name|duty preference|from home city|want job in city|father or spouse name|guardian name|age|city|area|mobile|phone|email|cnic|date of birth|guarantor name|guarantor relation|guarantor phone|location latitude|location longitude|location accuracy metres|location captured at)\s*:/i.test(line))
+      .filter((line) => line && !/^(qualifications|office job name|duty preference|from home city|want job in city|father or spouse name|guardian name|age|city|area|mobile|phone|email|cnic|date of birth|guarantor name|guarantor relation|guarantor phone|reference introduced by|reference phone|location latitude|location longitude|location accuracy metres|location captured at)\s*:/i.test(line))
       .join(" ").replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "")
       .replace(/\b\d{5}-\d{7}-\d\b/g, "").replace(/\+?\d[\d\s-]{8,}\d/g, "")
       .replace(/\s{2,}/g, " ").trim().slice(0, 280);

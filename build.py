@@ -422,6 +422,12 @@ def phase_two_form(path,title,desc,heading,intro,kind):
 <div><label for="guarantor_relation">Relation with guarantor <span class="required-mark">*</span></label><input id="guarantor_relation" name="guarantor_relation" placeholder="For example father, brother, uncle, friend" required></div>
 <div class="full"><label for="guarantor_phone">Guarantor phone number <span class="required-mark">*</span></label><input id="guarantor_phone" name="guarantor_phone" type="tel" inputmode="numeric" autocomplete="off" placeholder="03xx-xxxxxxx" pattern="03[0-9]{{2}}-[0-9]{{7}}" required><p class="field-help">Start with 03. The dash is added automatically. This number is not added to the WhatsApp message.</p></div>
 </div></fieldset>
+<fieldset><legend>Reference</legend>
+<p class="form-note">Please write who introduced you to Easy Hiring Pakistan, so our office knows through whom you came. Reference details stay private with our office and are never shown publicly.</p>
+<div class="form-grid">
+<div><label for="reference_name">Introduced by whom <span class="required-mark">*</span></label><input id="reference_name" name="reference_name" autocomplete="off" placeholder="Name of the person who introduced you" required></div>
+<div><label for="reference_phone">Reference phone number, optional</label><input id="reference_phone" name="reference_phone" type="tel" inputmode="numeric" autocomplete="off" placeholder="03xx-xxxxxxx" pattern="03[0-9]{{2}}-[0-9]{{7}}"><p class="field-help">Start with 03. The dash is added automatically. This number is not added to the WhatsApp message.</p></div>
+</div></fieldset>
 <fieldset><legend>Documents ready for office checking</legend>
 <p class="form-note">When you submit while signed in, document files upload to private office storage and are never shown publicly. Our office checks them for registration and verification.</p>
 <div class="doc-grid">
@@ -456,6 +462,8 @@ var phone=document.getElementById("phone");
 if(phone){phone.addEventListener("input",function(){formatMobile(phone);});}
 var guarantorPhone=document.getElementById("guarantor_phone");
 if(guarantorPhone){guarantorPhone.addEventListener("input",function(){formatMobile(guarantorPhone);});}
+var referencePhone=document.getElementById("reference_phone");
+if(referencePhone){referencePhone.addEventListener("input",function(){formatMobile(referencePhone);});}
 var locationBtn=document.getElementById("location_btn");
 var locationConsent=document.getElementById("location_consent");
 var locationStatus=document.getElementById("location_status");
