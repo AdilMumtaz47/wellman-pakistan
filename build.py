@@ -112,6 +112,40 @@ nav a{border-bottom:0}
 
 /* Admin dashboard */
 .admin-wrap{max-width:1180px}.admin-head{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between}.admin-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:22px 0}.admin-tools input{max-width:340px;background:#fff}.admin-tools button{margin:0;padding:13px 20px}.admin-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px;margin:22px 0}.admin-stat{background:#fff;border:1px solid #e2edf4;border-radius:22px;padding:20px;box-shadow:0 14px 32px rgba(8,47,77,.07)}.admin-stat strong{display:block;font-size:32px;line-height:1;color:#082f4d}.admin-stat span{color:#587086;font-weight:800}.admin-section{margin-top:42px}.admin-list{display:grid;gap:18px}.admin-card{background:#fff;border:1px solid #e2edf4;border-radius:24px;padding:24px;box-shadow:0 16px 38px rgba(8,47,77,.07)}.admin-card-head{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;justify-content:space-between}.admin-card h3{margin:0;color:#082f4d;font-size:22px}.admin-meta{color:#64748b;font-size:14px;margin:4px 0 0}.admin-badge{display:inline-block;background:#e0f2fe;color:#075985;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:950;text-transform:uppercase;letter-spacing:.05em}.admin-badge.verified{background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;border:1px solid #14532d}.admin-badge.approved-unverified{background:linear-gradient(135deg,#fde047,#facc15);color:#422006;border:1px solid #ca8a04}.admin-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px 22px;margin:18px 0}.admin-field{background:#f8fcff;border:1px solid #e2edf4;border-radius:16px;padding:12px 14px;min-width:0}.admin-field strong{display:block;color:#082f4d;font-size:13px;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px}.admin-field span{display:block;color:#334e63;overflow-wrap:anywhere;white-space:pre-wrap}.admin-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;border-top:1px solid #e8f0f5;padding-top:18px}.admin-actions label{margin:0}.admin-actions select{width:auto;min-width:170px;padding:11px 13px}.admin-actions button,.admin-doc{margin:0;padding:12px 18px;border-radius:999px;font:inherit;font-weight:900;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}.admin-doc{background:#fff;color:#075985;border:2px solid #bae6fd}.admin-empty{background:#fff;border:1px dashed #7dd3fc;border-radius:22px;padding:26px;color:#587086}.admin-note{font-size:14px;color:#64748b}.admin-save-help{flex:1 1 100%;margin:2px 0 0;background:#fffbeb;border:1px solid #fde68a;border-radius:16px;padding:13px 16px;color:#5b3a12;font-size:14.5px;line-height:1.6;font-weight:700}.admin-save-help strong{color:#082f4d}.admin-delete{background:#b91c1c!important;color:#fff!important}.admin-edit-alert{margin:14px 0 0;background:#fef2f2;border:1px solid #fecaca;border-radius:16px;padding:13px 16px;color:#7f1d1d;font-size:14.5px;line-height:1.6;font-weight:800;overflow-wrap:anywhere}
+
+/* Employee PVC card, admin only Dec 28 */
+.pvc-wrap{flex:1 1 100%;margin-top:6px;background:#f8fcff;border:1px solid #bae6fd;border-radius:20px;padding:18px}
+.pvc-wrap[hidden]{display:none}
+.pvc-note{margin:0 0 14px;color:#587086;font-size:14px;font-weight:700}
+.pvc-sides{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:18px}
+.pvc-card{container-type:inline-size;aspect-ratio:85.6/54;background:#fff;border:1px solid #cbd5e1;border-radius:14px;overflow:hidden;box-shadow:0 12px 28px rgba(8,47,77,.14);color:#082f4d;display:flex;flex-direction:column;font-family:Arial,Helvetica,sans-serif}
+.pvc-head{background:#062544;color:#fff;display:flex;align-items:center;gap:3.5%;padding:2.4% 4.5%;border-bottom:5px solid #0ea5c6}
+.pvc-head img{width:10%;aspect-ratio:1;object-fit:contain;background:transparent}
+.pvc-head strong{display:block;font-size:4.9cqw;letter-spacing:.02em;line-height:1.05}
+.pvc-head span{display:block;color:#9fd8ef;font-size:2.25cqw;font-weight:800;letter-spacing:.14em;margin-top:3px}
+.pvc-body{flex:1;min-height:0;display:grid;grid-template-columns:27% 1fr;gap:4.5%;padding:3% 4.5% 3%}
+.pvc-left{display:flex;flex-direction:column;gap:3%;min-height:0;align-items:flex-start}.pvc-left .pvc-photo{flex:1;width:100%;box-sizing:border-box}.pvc-photo{border:2px solid #082f4d;border-radius:10px;background:#eef5fa;overflow:hidden;display:grid;place-items:center;color:#94a3b8;font-weight:900;font-size:13px;text-align:center;min-height:0}
+.pvc-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.pvc-fields{display:flex;flex-direction:column;justify-content:space-between;min-width:0}
+.pvc-field{border-bottom:1px solid #dbe6ee;padding-bottom:1.5%}
+.pvc-field:last-child{border-bottom:0}
+.pvc-field small{display:block;color:#123a5c;font-size:2.05cqw;font-weight:900}
+.pvc-field b{display:block;color:#0b1f33;font-size:3.15cqw;line-height:1.15;overflow-wrap:anywhere}
+.pvc-foot{display:flex;align-items:center;padding:0 4.5% 3.5%}
+.pvc-badge{display:inline-flex;white-space:nowrap;background:#0e9bb5;color:#fff;border-radius:999px;padding:5px 13px;font-weight:950;font-size:2.6cqw}
+.pvc-badge.amber{background:#f59e0b;color:#422006}
+.pvc-badge.grey{background:#64748b}
+.pvc-back{align-items:center;text-align:center;padding:4% 6% 3%}
+.pvc-back img.pvc-logo{width:14%;aspect-ratio:1;object-fit:contain}
+.pvc-back h4{margin:1% 0 2%;font-size:5.1cqw;letter-spacing:.02em}
+.pvc-back .pvc-badge{background:#062544;padding:6px 20px;letter-spacing:.08em}
+.pvc-back-lines{align-self:stretch;text-align:left;margin-top:3.5%;font-size:2.65cqw;line-height:1.45;color:#12334d}
+.pvc-back-lines b{color:#082f4d}
+.pvc-sign{align-self:flex-end;text-align:center;font-size:2.2cqw;color:#334e63}
+.pvc-sign i{display:block;width:150px;max-width:34vw;border-top:1.5px solid #334e63;margin-bottom:4px}
+.pvc-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.pvc-actions button{margin:0}
+@media(max-width:680px){.pvc-wrap{padding:13px}.pvc-actions{display:grid}.pvc-actions button{width:100%;min-height:52px}}
 @media(max-width:680px){.admin-presence-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.admin-presence-stats .admin-stat{padding:14px}.admin-presence-stats .admin-stat strong{font-size:25px}.admin-presence-stats .admin-stat span{font-size:13px;line-height:1.35;display:block}.admin-presence-stats .admin-stat:last-child{grid-column:1/-1}.admin-tools{display:grid}.admin-tools input{max-width:none}.admin-actions{display:grid}.admin-actions select,.admin-actions button,.admin-doc{width:100%;min-height:52px;box-sizing:border-box}.admin-delete{background:#b91c1c!important;color:#fff!important}.admin-actions label{width:100%}.admin-verified{width:100%;box-sizing:border-box;justify-content:flex-start;border-radius:18px;line-height:1.4}.admin-save-help{width:100%;box-sizing:border-box}.admin-card{padding:19px}}
 
 

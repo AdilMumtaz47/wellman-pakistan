@@ -1202,6 +1202,201 @@ if (adminDashboard) {
     if (!q) return true;
     return JSON.stringify(row).toLowerCase().includes(q) || JSON.stringify(profileFor(row, kind)).toLowerCase().includes(q);
   }
+
+  function employeeId(row) {
+    const src = String(row.id || row.applicant_id || titleFor(row, "staff"));
+    let h = 0;
+    for (let i = 0; i < src.length; i++) h = ((h * 31) + src.charCodeAt(i)) >>> 0;
+    return "EHP-" + String(100000 + (h % 900000));
+  }
+  function pvcData(row) {
+    const packed = (t) => { const l = String(row.experience || "").split("\n").find((x) => x.startsWith(t + ":")); return l ? l.slice(t.length + 1).trim() : ""; };
+    const status = row.status || "pending";
+    const badge = row.verified_badge && ["approved", "placed"].includes(status)
+      ? { text: "Verified Staff", cls: "" }
+      : ["approved", "placed"].includes(status)
+        ? { text: "Approved Profile", cls: " amber" }
+        : { text: statusLabel(status) + ", not verified", cls: " grey" };
+    return {
+      name: titleFor(row, "staff"),
+      category: [row.role_applied, row.office_job_name || packed("Office job name")].filter(Boolean).join(", ") || "Staff",
+      guardian: row.guardian_name || packed("Father or spouse name") || "Not given",
+      cnic: row.cnic || "Not given",
+      id: employeeId(row),
+      badge
+    };
+  }
+  function pvcPreview(row, index) {
+    const d = pvcData(row);
+    const field = (labelText, value) => '<div class="pvc-field"><small>' + esc(labelText) + "</small><b>" + esc(value) + "</b></div>";
+    return '<div class="pvc-wrap" id="pvc-' + index + '" hidden>' +
+      '<p class="pvc-note">Private employee PVC card preview. Office use only. The photo loads through a private signed link and the card is never shown publicly.</p>' +
+      '<div class="pvc-sides">' +
+      '<div class="pvc-card" aria-label="Employee card front"><div class="pvc-head"><img src="../images/logo.png" alt=""><div><strong>EASY HIRING PAKISTAN</strong><span>EMPLOYEE CARD</span></div></div>' +
+      '<div class="pvc-body"><div class="pvc-left"><div class="pvc-photo" data-pvc-photo="' + index + '">Photo loading</div><span class="pvc-badge' + d.badge.cls + '">✓ ' + esc(d.badge.text) + '</span></div><div class="pvc-fields">' +
+      field("Employee Name", d.name) + field("Job Category", d.category) + field("Father / Husband Name", d.guardian) + field("CNIC", d.cnic) + field("Employee ID", d.id) +
+      "</div></div></div>" +
+      '<div class="pvc-card pvc-back" aria-label="Employee card back"><img class="pvc-logo" src="../images/logo.png" alt=""><h4>EASY HIRING PAKISTAN</h4>' +
+      '<span class="pvc-badge' + d.badge.cls + '">✓ ' + esc(d.badge.text.toUpperCase()) + "</span>" +
+      '<div class="pvc-back-lines"><div><b>Employee ID:</b> ' + esc(d.id) + '</div><div><b>Office Address:</b> Office No 5, Sardar Arcade, G 11 Markaz, Islamabad</div><div><b>WhatsApp:</b> 0321 5252052</div><div><b>HR Email:</b> hr@easyhiringpakistan.com</div><div>If found, please return to Easy Hiring Pakistan.</div></div>' +
+      '<div class="pvc-sign"><i></i>Authorized Signature</div></div>' +
+      "</div>" +
+      '<div class="pvc-actions"><button type="button" data-pvc-download="front:' + index + '">Download front JPG</button><button type="button" data-pvc-download="back:' + index + '">Download back JPG</button><button type="button" data-pvc-print="' + index + '">Print PVC card</button></div>' +
+      "</div>";
+  }
+  const pvcPhotoUrls = {};
+  async function loadPvcPhoto(row, index) {
+    const box = adminDashboard.querySelector('[data-pvc-photo="' + index + '"]');
+    if (!box || box.dataset.loaded) return;
+    box.dataset.loaded = "1";
+    const photo = docPaths(row).find((d) => d.name === "Photo");
+    if (!photo) { box.textContent = "No photo uploaded"; return; }
+    try {
+      const { data, error } = await supabase.storage.from("documents").createSignedUrl(photo.path, 3600);
+      if (error || !data || !data.signedUrl) throw new Error("photo");
+      const response = await fetch(data.signedUrl);
+      if (!response.ok) throw new Error("photo");
+      const blob = await response.blob();
+      if (!/^image\//.test(blob.type)) throw new Error("photo");
+      const url = URL.createObjectURL(blob);
+      pvcPhotoUrls[index] = url;
+      box.innerHTML = '<img alt="Employee photo">';
+      box.querySelector("img").src = url;
+    } catch (e) { box.textContent = "Photo could not load"; }
+  }
+  function loadImage(src) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+  }
+  async function drawPvcCard(row, index, side) {
+    const d = pvcData(row);
+    const W = 1011, H = 638;
+    const canvas = document.createElement("canvas");
+    canvas.width = W; canvas.height = H;
+    const x = canvas.getContext("2d");
+    const navy = "#062544", ink = "#0b1f33", cyan = "#0ea5c6";
+    x.fillStyle = "#ffffff"; x.fillRect(0, 0, W, H);
+    const logo = await loadImage("../images/logo.png");
+    const fit = (text, maxWidth, start, weight) => {
+      let size = start;
+      x.font = weight + " " + size + "px Arial, sans-serif";
+      while (size > 17 && x.measureText(text).width > maxWidth) { size -= 2; x.font = weight + " " + size + "px Arial, sans-serif"; }
+      return size;
+    };
+    const badgeColor = d.badge.cls.includes("amber") ? "#f59e0b" : d.badge.cls.includes("grey") ? "#64748b" : "#0e9bb5";
+    const drawBadge = (cx, cy, dark) => {
+      const text = "✓ " + (dark ? d.badge.text.toUpperCase() : d.badge.text);
+      x.font = "900 27px Arial, sans-serif";
+      const w = x.measureText(text).width + 52;
+      x.fillStyle = dark ? navy : badgeColor;
+      x.beginPath(); x.roundRect(cx - w / 2, cy - 27, w, 54, 27); x.fill();
+      x.fillStyle = dark || badgeColor !== "#f59e0b" ? "#ffffff" : "#422006";
+      x.textAlign = "center"; x.textBaseline = "middle";
+      x.fillText(text, cx, cy + 1);
+      x.textAlign = "left"; x.textBaseline = "alphabetic";
+    };
+    if (side === "front") {
+      x.fillStyle = navy; x.fillRect(0, 0, W, 118);
+      x.fillStyle = cyan; x.fillRect(0, 118, W, 8);
+      if (logo) x.drawImage(logo, 42, 14, 92, 92);
+      x.fillStyle = "#ffffff"; fit("EASY HIRING PAKISTAN", 820, 52, "900");
+      x.fillText("EASY HIRING PAKISTAN", 158, 62);
+      x.fillStyle = "#9fd8ef"; x.font = "800 24px Arial, sans-serif";
+      x.fillText("E M P L O Y E E   C A R D", 160, 98);
+      // photo box
+      const px = 46, py = 158, pw = 252, ph = 356;
+      x.fillStyle = "#eef5fa"; x.beginPath(); x.roundRect(px, py, pw, ph, 18); x.fill();
+      x.strokeStyle = navy; x.lineWidth = 4; x.stroke();
+      let drewPhoto = false;
+      if (pvcPhotoUrls[index]) {
+        const photo = await loadImage(pvcPhotoUrls[index]);
+        if (photo) {
+          x.save(); x.beginPath(); x.roundRect(px, py, pw, ph, 18); x.clip();
+          const scale = Math.max(pw / photo.width, ph / photo.height);
+          const dw = photo.width * scale, dh = photo.height * scale;
+          x.drawImage(photo, px + (pw - dw) / 2, py + (ph - dh) / 2, dw, dh);
+          x.restore(); drewPhoto = true;
+        }
+      }
+      if (!drewPhoto) {
+        x.fillStyle = "#b6c7d6";
+        x.beginPath(); x.arc(px + pw / 2, py + 128, 58, 0, Math.PI * 2); x.fill();
+        x.beginPath(); x.ellipse(px + pw / 2, py + 300, 92, 78, 0, Math.PI, Math.PI * 2); x.fill();
+      }
+      const rows = [["Employee Name", d.name], ["Job Category", d.category], ["Father / Husband Name", d.guardian], ["CNIC", d.cnic], ["Employee ID", d.id]];
+      let fy = 178;
+      rows.forEach(([labelText, value], i) => {
+        x.fillStyle = "#123a5c"; x.font = "900 23px Arial, sans-serif";
+        x.fillText(labelText, 340, fy);
+        x.fillStyle = ink; fit(String(value), 620, 38, "900");
+        x.fillText(String(value), 340, fy + 42);
+        if (i < rows.length - 1) { x.strokeStyle = "#dbe6ee"; x.lineWidth = 2; x.beginPath(); x.moveTo(340, fy + 58); x.lineTo(965, fy + 58); x.stroke(); }
+        fy += 76;
+      });
+      drawBadge(172, 566, false);
+      x.fillStyle = navy; x.fillRect(0, H - 14, W, 14);
+    } else {
+      if (logo) x.drawImage(logo, W / 2 - 72, 28, 144, 144);
+      x.fillStyle = navy; x.textAlign = "center";
+      fit("EASY HIRING PAKISTAN", 900, 54, "900");
+      x.fillText("EASY HIRING PAKISTAN", W / 2, 228);
+      x.textAlign = "left";
+      drawBadge(W / 2, 282, true);
+      const lines = [
+        ["Employee ID: ", d.id],
+        ["Office Address: ", "Office No 5, Sardar Arcade, G 11 Markaz, Islamabad"],
+        ["WhatsApp: ", "0321 5252052"],
+        ["HR Email: ", "hr@easyhiringpakistan.com"]
+      ];
+      let ly = 372;
+      lines.forEach(([a, b]) => {
+        x.fillStyle = navy; x.font = "900 30px Arial, sans-serif";
+        x.fillText(a, 70, ly);
+        const aw = x.measureText(a).width;
+        x.fillStyle = "#12334d"; fit(b, 900 - aw, 30, "400");
+        x.fillText(b, 70 + aw, ly);
+        ly += 48;
+      });
+      x.fillStyle = "#587086"; x.font = "400 25px Arial, sans-serif";
+      x.fillText("If found, please return to Easy Hiring Pakistan.", 70, ly + 6);
+      x.strokeStyle = "#334e63"; x.lineWidth = 2;
+      x.beginPath(); x.moveTo(700, 566); x.lineTo(950, 566); x.stroke();
+      x.fillStyle = "#334e63"; x.font = "400 23px Arial, sans-serif"; x.textAlign = "center";
+      x.fillText("Authorized Signature", 825, 598);
+      x.textAlign = "left";
+      x.fillStyle = cyan; x.fillRect(0, H - 12, W, 12);
+    }
+    return canvas;
+  }
+  async function downloadPvc(row, index, side) {
+    await loadPvcPhoto(row, index);
+    const canvas = await drawPvcCard(row, index, side);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const slug = String(titleFor(row, "staff")).replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "").toLowerCase().slice(0, 50);
+    a.href = url;
+    a.download = "employee-pvc-card-" + side + "-" + (slug || "staff") + ".jpg";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    statusEl.textContent = "Employee PVC card " + side + " JPG downloaded at print size.";
+  }
+  async function printPvc(row, index) {
+    await loadPvcPhoto(row, index);
+    const front = await drawPvcCard(row, index, "front");
+    const back = await drawPvcCard(row, index, "back");
+    const win = window.open("", "_blank");
+    if (!win) throw new Error("Please allow pop ups to print the PVC card.");
+    win.document.write("<!doctype html><html><head><title>Employee PVC card</title><style>@page{size:85.6mm 54mm;margin:0}html,body{margin:0;padding:0}img{display:block;width:85.6mm;height:54mm;page-break-after:always}img:last-child{page-break-after:auto}</style></head><body><img src='" + front.toDataURL("image/jpeg", 0.95) + "'><img src='" + back.toDataURL("image/jpeg", 0.95) + "'></body></html>");
+    win.document.close();
+    win.focus();
+    setTimeout(() => win.print(), 350);
+    statusEl.textContent = "Print window opened at PVC card size, front page then back page.";
+  }
   function card(row, kind, index) {
     const status = row.status || (kind === "client" ? "open" : "pending");
     const options = [...new Set([status, ...(STATUSES[kind] || STATUSES.staff)])].map((s) => '<option value="' + esc(s) + '"' + (s === status ? " selected" : "") + ">" + esc(statusLabel(s)) + "</option>").join("");
@@ -1226,10 +1421,12 @@ if (adminDashboard) {
       '<div class="admin-actions"><label>Status <select data-status="' + kind + ":" + index + '">' + options + '</select></label>' +
       (kind === "staff" ? '<label class="admin-verified"><input type="checkbox" data-verified="staff:' + index + '"' + (row.verified_badge ? " checked" : "") + '> Green Verified badge on main display</label>' : "") +
       '<button type="button" data-save="' + kind + ":" + index + '">' + (kind === "staff" ? "Save status and badge" : "Save status") + "</button>" +
-       '<button type="button" data-pdf="' + kind + ":" + index + '">Download full PDF record</button>' + docButtons + '<button type="button" class="admin-delete" data-delete="' + kind + ":" + index + '">' + (kind === "staff" ? "Delete this profile" : "Delete this record") + "</button>" +
+        '<button type="button" data-pdf="' + kind + ":" + index + '">Download full PDF record</button>' +
+        (kind === "staff" ? '<button type="button" class="admin-doc" data-pvc-toggle="' + index + '">Employee PVC card</button>' : "") + docButtons + '<button type="button" class="admin-delete" data-delete="' + kind + ":" + index + '">' + (kind === "staff" ? "Delete this profile" : "Delete this record") + "</button>" +
       (kind === "staff"
         ? '<p class="admin-save-help"><strong>How to use Save status and badge.</strong> Choose the status first. Tick the green Verified badge box only when verification is complete. Then press Save status and badge. Approved profiles show on the main display. Hired profiles show on the Staff Status page. Rejected and blacklisted profiles stay hidden and are counted without names. With the box ticked the public badge is green. Without the tick the public badge is yellow and says Approved profile. Nothing changes until you press save.</p>'
         : '<p class="admin-save-help"><strong>How to use Save status.</strong> Choose the status first, then press Save status. Open and other active statuses show this job on the New Jobs display with client name and contact details hidden. Hired or Closed hides the job from the display. Nothing changes until you press save.</p>') +
+      (kind === "staff" ? pvcPreview(row, index) : "") +
       "</div></article>";
   }
   function render() {
@@ -1712,11 +1909,15 @@ if (adminDashboard) {
         " (" + included + " included as image" + (included === 1 ? "" : "s") + ")" : "") +
       (missing ? ". Warning, " + missing + " document file" + (missing > 1 ? "s were" : " was") + " not found in private storage." : ".");
   }
+
   adminDashboard.addEventListener("click", async (event) => {
     const save = event.target.closest("[data-save]");
     const pdf = event.target.closest("[data-pdf]");
     const doc = event.target.closest("[data-doc]");
     const del = event.target.closest("[data-delete]");
+    const pvcToggle = event.target.closest("[data-pvc-toggle]");
+    const pvcDownload = event.target.closest("[data-pvc-download]");
+    const pvcPrint = event.target.closest("[data-pvc-print]");
     try {
       if (save) {
         const [kind, index] = save.dataset.save.split(":");
@@ -1775,6 +1976,24 @@ if (adminDashboard) {
         } else clients.splice(index, 1);
         statusEl.textContent = name + " deleted permanently. It no longer shows in admin, main display, Staff Status or counts.";
         render();
+      } else if (pvcToggle) {
+        const index = pvcToggle.dataset.pvcToggle;
+        const box = document.getElementById("pvc-" + index);
+        if (box) {
+          box.hidden = !box.hidden;
+          pvcToggle.textContent = box.hidden ? "Employee PVC card" : "Hide PVC card";
+          if (!box.hidden) await loadPvcPhoto(staff[index], index);
+        }
+      } else if (pvcDownload) {
+        const [side, index] = pvcDownload.dataset.pvcDownload.split(":");
+        pvcDownload.disabled = true;
+        await downloadPvc(staff[index], index, side);
+        pvcDownload.disabled = false;
+      } else if (pvcPrint) {
+        const index = pvcPrint.dataset.pvcPrint;
+        pvcPrint.disabled = true;
+        await printPvc(staff[index], index);
+        pvcPrint.disabled = false;
       } else if (pdf) {
         const [kind, index] = pdf.dataset.pdf.split(":");
         pdf.disabled = true;
@@ -1795,6 +2014,8 @@ if (adminDashboard) {
       if (save) save.disabled = false;
       if (pdf) pdf.disabled = false;
       if (doc) doc.disabled = false;
+      if (pvcDownload) pvcDownload.disabled = false;
+      if (pvcPrint) pvcPrint.disabled = false;
       if (del) { del.disabled = false; del.textContent = "Delete this profile"; }
     }
   });
