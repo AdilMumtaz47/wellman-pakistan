@@ -561,25 +561,40 @@ async function presenceHeartbeat() {
           });
       try { sessionStorage.setItem("easyHiringPresenceId", sessionId); } catch (error) {}
     }
+    let visitorId = "";
+    try { visitorId = localStorage.getItem("easyHiringVisitorId") || ""; } catch (error) {}
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(visitorId)) {
+      visitorId = window.crypto && crypto.randomUUID ? crypto.randomUUID() : sessionId;
+      try { localStorage.setItem("easyHiringVisitorId", visitorId); } catch (error) {}
+    }
     let token = config.anonKey;
     try {
       const supabase = await getClient();
       const { data } = await supabase.auth.getSession();
       if (data && data.session && data.session.access_token) token = data.session.access_token;
     } catch (error) {}
-    await fetch(config.url + "/rest/v1/rpc/presence_heartbeat", {
+    const heartbeat = (name, payload) => fetch(config.url + "/rest/v1/rpc/" + name, {
       method: "POST",
       headers: {
         "apikey": config.anonKey,
         "Authorization": "Bearer " + token,
         "Content-Type": "application/json"
       },
-      body: JSON.stringify({
-        p_session_id: sessionId,
-        p_is_admin_page: Boolean(document.getElementById("admin-dashboard"))
-      }),
+      body: JSON.stringify(payload),
       keepalive: true
     });
+    const isAdminPage = Boolean(document.getElementById("admin-dashboard"));
+    const response = await heartbeat("presence_heartbeat_v2", {
+      p_session_id: sessionId,
+      p_visitor_id: visitorId,
+      p_is_admin_page: isAdminPage
+    });
+    if (!response.ok) {
+      await heartbeat("presence_heartbeat", {
+        p_session_id: sessionId,
+        p_is_admin_page: isAdminPage
+      });
+    }
   } catch (error) {}
 }
 presenceHeartbeat();
@@ -1242,6 +1257,8 @@ if (adminDashboard) {
     staff = s.data || [];
     profiles = {};
     (p.data || []).forEach((row) => { profiles[row.id] = row; });
+    const lifetimeEl = document.getElementById("admin-signedin-lifetime-count");
+    if (lifetimeEl && (!p.error)) lifetimeEl.textContent = Object.keys(profiles).length.toLocaleString();
     if (p.error) statusEl.textContent = "Records loaded. Account details could not load. " + p.error.message;
     adminDashboard.hidden = false;
     if (!p.error) statusEl.textContent = "Signed in as admin. Records loaded.";
@@ -1264,6 +1281,8 @@ if (adminDashboard) {
       setCount("admin-visitor-count", row.visitors_now);
       setCount("admin-active-today-count", row.active_today);
       setCount("admin-signedin-today-count", row.signed_in_today);
+      if (row.signed_in_lifetime != null) setCount("admin-signedin-lifetime-count", row.signed_in_lifetime);
+      if (row.visitors_lifetime != null) setCount("admin-visitors-lifetime-count", row.visitors_lifetime);
       if (note) note.textContent = "Updated " + new Date().toLocaleTimeString() + ". Online means seen in the last two minutes. This admin page is not counted, and no visitor name or contact detail is shown.";
     } catch (error) {
       if (note) note.textContent = "Online count setup is being finished. Records below still work as normal, and no visitor name or contact detail is shown.";
