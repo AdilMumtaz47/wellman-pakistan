@@ -1259,6 +1259,13 @@ if (adminDashboard) {
     (p.data || []).forEach((row) => { profiles[row.id] = row; });
     const lifetimeEl = document.getElementById("admin-signedin-lifetime-count");
     if (lifetimeEl && (!p.error)) lifetimeEl.textContent = Object.keys(profiles).length.toLocaleString();
+    if (!p.error) {
+      const roleCount = (role) => Object.values(profiles).filter((row) => row.role === role).length.toLocaleString();
+      const clientEl = document.getElementById("admin-client-lifetime-count");
+      const staffEl = document.getElementById("admin-staff-lifetime-count");
+      if (clientEl) clientEl.textContent = roleCount("client");
+      if (staffEl) staffEl.textContent = roleCount("staff");
+    }
     if (p.error) statusEl.textContent = "Records loaded. Account details could not load. " + p.error.message;
     adminDashboard.hidden = false;
     if (!p.error) statusEl.textContent = "Signed in as admin. Records loaded.";
@@ -1282,6 +1289,8 @@ if (adminDashboard) {
       setCount("admin-active-today-count", row.active_today);
       setCount("admin-signedin-today-count", row.signed_in_today);
       if (row.signed_in_lifetime != null) setCount("admin-signedin-lifetime-count", row.signed_in_lifetime);
+      if (row.client_signed_in_lifetime != null) setCount("admin-client-lifetime-count", row.client_signed_in_lifetime);
+      if (row.staff_signed_in_lifetime != null) setCount("admin-staff-lifetime-count", row.staff_signed_in_lifetime);
       if (row.visitors_lifetime != null) setCount("admin-visitors-lifetime-count", row.visitors_lifetime);
       if (note) note.textContent = "Updated " + new Date().toLocaleTimeString() + ". Online means seen in the last two minutes. This admin page is not counted, and no visitor name or contact detail is shown.";
     } catch (error) {
