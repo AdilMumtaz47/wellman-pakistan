@@ -2143,6 +2143,52 @@ if (accountDashboard) {
 }
 
 
+
+// Public share buttons for staff profiles and client jobs. Only safe
+// public details go in the share text. No phone, email, CNIC, home
+// address, client name or document detail is ever included. The link
+// points to the exact card on its listing page.
+function shareButton(title, text, url, dup) {
+  const escAttr = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  return '<button class="btn alt share-btn" type="button" data-share-title="' + escAttr(title) + '" data-share-text="' + escAttr(text) + '" data-share-url="' + escAttr(url) + '"' + (dup ? ' tabindex="-1"' : "") + '>Share</button>';
+}
+document.addEventListener("click", async (event) => {
+  const btn = event.target && event.target.closest ? event.target.closest(".share-btn") : null;
+  if (!btn) return;
+  const data = { title: btn.dataset.shareTitle || "Easy Hiring Pakistan", text: btn.dataset.shareText || "", url: btn.dataset.shareUrl || window.location.href };
+  const original = btn.textContent;
+  try {
+    if (navigator.share) { await navigator.share(data); return; }
+    throw new Error("share unavailable");
+  } catch (error) {
+    if (error && error.name === "AbortError") return;
+    try {
+      await navigator.clipboard.writeText(data.text + "\n" + data.url);
+      btn.textContent = "Link copied";
+    } catch (copyError) {
+      btn.textContent = "Copy this link";
+      window.prompt("Copy this share link", data.url);
+    }
+    setTimeout(() => { btn.textContent = original; }, 2500);
+  }
+});
+// When a shared link opens, bring the exact card into view and mark
+// it clearly once the public cards have loaded.
+(function highlightSharedCard() {
+  const id = decodeURIComponent((window.location.hash || "").slice(1));
+  if (!/^(staff-profile|job)-/.test(id)) return;
+  let tries = 0;
+  const timer = setInterval(() => {
+    const el = document.getElementById(id);
+    tries++;
+    if (el) {
+      clearInterval(timer);
+      el.classList.add("share-target");
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+    } else if (tries > 20) clearInterval(timer);
+  }, 500);
+})();
+
 // Public approved staff display for the homepage slider, Staff
 // Profiles filters and category pages. Reads only the safe public
 // view. Private details are never requested here.
@@ -2224,10 +2270,13 @@ if (accountDashboard) {
     const lines = [["Role", role], ["Office job name", row.office_job_name || packedLine(row, "Office job name")], ["Duty preference", row.duty_preference || packedLine(row, "Duty preference")], ["From", row.home_city || packedLine(row, "From home city")], ["Want job in", row.job_city || packedLine(row, "Want job in city") || row.city], ["Age", row.age], ["Qualifications", row.qualifications], ["Experience", cleanExperience(row.experience)], ["Expected salary", salary ? "Rs " + salary.toLocaleString("en-PK") : ""]]
       .filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== "");
     const waText = encodeURIComponent("Assalamualaikum\nI am " + (clientIdentity.name || "........") + " From " + (clientIdentity.city || "........") + "\nI want to Hire the " + role + " profile " + name + " from Easy Hiring Pakistan. Please contact me back to initiate the hiring process of the said Staff.");
+    const shareUrl = "https://www.easyhiringpakistan.com/worker-profiles/#staff-profile-" + encodeURIComponent(row.id || "");
+    const shareText = [name + ", " + role, (row.job_city || packedLine(row, "Want job in city") || row.city) ? "Want job in " + (row.job_city || packedLine(row, "Want job in city") || row.city) : "", salary ? "Expected salary Rs " + salary.toLocaleString("en-PK") : "", row.verified_badge ? "Verified Staff at Easy Hiring Pakistan" : "Approved profile at Easy Hiring Pakistan", "Contact details stay protected. Enquiry happens through our office."].filter(Boolean).join(". ");
+    const share = shareButton(name + ", " + role, shareText, shareUrl, dup);
     const footer = hired
-      ? '<p>Hired through Easy Hiring Pakistan. Contact details stay protected.</p>'
-      : '<p>Contact details stay protected. Select this profile and our office will guide the next step.</p><p><a class="btn" href="https://wa.me/923215252052?text=' + waText + '"' + (dup ? ' tabindex="-1"' : "") + '>Select This Profile on WhatsApp</a></p>';
-    return '<article class="card job-card public-staff-card' + (dup ? " dup" : "") + '"' + (dup ? ' aria-hidden="true"' : "") + '>' + approvalStamp(row) + badge + "<h3>" + esc(name) + "</h3><p>" +
+      ? '<p>Hired through Easy Hiring Pakistan. Contact details stay protected.</p><p class="card-actions">' + share + "</p>"
+      : '<p>Contact details stay protected. Select this profile and our office will guide the next step.</p><p class="card-actions"><a class="btn" href="https://wa.me/923215252052?text=' + waText + '"' + (dup ? ' tabindex="-1"' : "") + '>Select This Profile on WhatsApp</a>' + share + "</p>";
+    return '<article class="card job-card public-staff-card' + (dup ? " dup" : "") + '"' + (dup ? ' aria-hidden="true"' : ' id="staff-profile-' + esc(row.id || "") + '"') + ">" + approvalStamp(row) + badge + "<h3>" + esc(name) + "</h3><p>" +
       lines.map(([k, v]) => "<strong>" + esc(k) + "</strong> " + esc(v)).join("<br>") +
       "</p>" + footer + "</article>";
   }
@@ -2459,13 +2508,16 @@ if (accountDashboard) {
       ["Start date", row.start_date ? String(row.start_date).slice(0, 10) : ""]
     ].filter(([, v]) => v != null && v !== "");
     const waText = encodeURIComponent("Assalamualaikum, I want to ask about the " + role + " job opening in " + (row.city || "Pakistan") + " on Easy Hiring Pakistan. Please share details through your office.");
-    return '<article class="card job-card public-job-card' + (dup ? " dup" : "") + '"' + (dup ? ' aria-hidden="true"' : "") + ">" +
+    const shareUrl = "https://www.easyhiringpakistan.com/for-employers/#job-" + encodeURIComponent(row.id || "");
+    const shareText = [role + " job opening" + (row.city ? " in " + row.city : ""), row.duty_type || row.employment_type || "", row.timings || "", salaryText(row) ? "Offered salary " + salaryText(row) : "", "Client name and contact details stay hidden. Enquiry happens through Easy Hiring Pakistan office."].filter(Boolean).join(". ");
+    const share = shareButton(role + " job opening", shareText, shareUrl, dup);
+    return '<article class="card job-card public-job-card' + (dup ? " dup" : "") + '"' + (dup ? ' aria-hidden="true"' : ' id="job-' + esc(row.id || "") + '"') + ">" +
       '<span class="badge">Open job</span>' +
       "<h3>" + esc(row.title || (role + " required")) + "</h3><p>" +
       lines.map(([k, v]) => "<strong>" + esc(k) + "</strong> " + esc(v)).join("<br>") +
       "</p>" + (details ? "<p>" + esc(details) + "</p>" : "") +
       "<p>Client name and contact details stay hidden. Ask our office about this job and we will guide the next step.</p>" +
-      '<p><a class="btn" href="https://wa.me/923215252052?text=' + waText + '"' + (dup ? ' tabindex="-1"' : "") + ">Ask About This Job on WhatsApp</a></p></article>";
+      '<p class="card-actions"><a class="btn" href="https://wa.me/923215252052?text=' + waText + '"' + (dup ? ' tabindex="-1"' : "") + ">Ask About This Job on WhatsApp</a>" + share + "</p></article>";
   }
 
   // Start Here mini slide, real open jobs at normal speed, client
