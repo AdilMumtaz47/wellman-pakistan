@@ -611,10 +611,14 @@ if (accountForm) {
   const params = new URLSearchParams(window.location.search);
   const next = safeNext();
   const roleParam = params.get("role");
-  if (roleParam === "client" || roleParam === "staff") {
-    const input = accountForm.querySelector('input[name="account_type"][value="' + roleParam + '"]');
-    if (input) input.checked = true;
-  }
+  // One sign up form and one sign in form. There is no staff or
+  // client choice before the code. A role in the address only marks
+  // the matching big card after sign up, and it is a safe fallback
+  // when saving the profile after sign in. The saved profile role
+  // always wins over this fallback, and admin stays admin.
+  const intendedRole = roleParam === "client" || roleParam === "staff"
+    ? roleParam
+    : next === "apply" ? "staff" : next === "hire" ? "client" : "";
   if (!signup && params.get("created") === "1") {
     setStatus("Account created. Please sign in with the same email address to continue to your form.");
     const savedEmail = sessionStorage.getItem("easyHiringAccountEmail");
@@ -626,8 +630,6 @@ if (accountForm) {
     getClient().then(async (supabase) => {
       const user = await currentUser(supabase);
       if (!user) return;
-      const roleInput = accountForm.querySelector('input[name="account_type"]:checked');
-      const role = (user.user_metadata && user.user_metadata.role) || (roleInput ? roleInput.value : "client");
       let dest = next ? "../" + next + "/" : "../account/";
       if (!next) {
         try {
@@ -656,13 +658,32 @@ if (accountForm) {
   let codeSentTo = "";
   let busy = false;
   let completed = false;
+  let verifiedSignup = null;
+  // After the sign up code is checked and the account is created,
+  // one tap on a big card saves staff or client in the profile.
+  // Sign in later needs no choice because this saved role is read.
+  accountForm.querySelectorAll(".role-card").forEach((card) => {
+    card.addEventListener("click", async () => {
+      if (!verifiedSignup || busy) return;
+      const role = card.dataset.role === "staff" ? "staff" : "client";
+      busy = true;
+      accountForm.querySelectorAll(".role-card").forEach((item) => { item.disabled = true; });
+      setStatus(role === "staff"
+        ? "Saving your choice. The job form will open after sign in."
+        : "Saving your choice. The hiring form will open after sign in.");
+      const { supabase, user, email } = verifiedSignup;
+      try { await saveProfile(supabase, user, role, true); } catch (profileError) {}
+      sessionStorage.setItem("easyHiringAccountEmail", email);
+      try { await supabase.auth.signOut(); } catch (signOutError) {}
+      window.location.replace(accountPath("sign-in", next || (role === "staff" ? "apply" : "hire"), role, true));
+    });
+  });
   accountForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (busy || completed) return;
     normalizePhoneField("phone");
     if (!accountForm.checkValidity()) { accountForm.reportValidity(); return; }
-    const roleInput = accountForm.querySelector('input[name="account_type"]:checked');
-    const role = roleInput ? roleInput.value : "client";
+    const role = intendedRole || undefined;
     const email = val("email").toLowerCase();
     if (codeSent && codeSentTo && email !== codeSentTo) codeSent = false;
     if (!configured) {
@@ -699,12 +720,21 @@ if (accountForm) {
         const user = await verifyOtp(supabase, email, val("verification_code"), signup);
         completed = true;
         // Profile saving must never turn a successful sign in into an error.
-        try { await saveProfile(supabase, user, role, signup); } catch (profileError) {}
+        // The saved role is not forced here. Sign up saves it from the
+        // big card tap below, and sign in keeps the role already saved.
+        try { await saveProfile(supabase, user, role, false); } catch (profileError) {}
         if (signup) {
-          sessionStorage.setItem("easyHiringAccountEmail", email);
-          await supabase.auth.signOut();
-          setStatus("Account created. Taking you to sign in with the same account.");
-          window.location.replace(accountPath("sign-in", next || (role === "staff" ? "apply" : "hire"), role, true));
+          verifiedSignup = { supabase, user, email };
+          const choice = document.getElementById("role-choice");
+          submit.hidden = true;
+          if (choice) {
+            choice.hidden = false;
+            choice.scrollIntoView({ behavior: "smooth", block: "center" });
+            const firstCard = choice.querySelector(".role-card");
+            if (firstCard) firstCard.focus({ preventScroll: true });
+          }
+          busy = false;
+          setStatus("Account created. Now tap one big card. Tap the job card if you need work, or tap the staff card if you want to hire staff.");
         } else {
           sessionStorage.removeItem("easyHiringAccountEmail");
           setStatus("Signed in. Taking you back to your form.");
@@ -2221,7 +2251,7 @@ if (accountDashboard) {
     const text = role === "staff"
       ? "You are signed in with a staff account. Staff profile filters are for clients, so please sign in with a client account to search approved staff by category, salary, age and city."
       : "Approved staff filters are for signed in clients. Please sign up first as a client, then sign in with the same account to search by category, salary, age and city.";
-    return '<div class="card"><span class="badge approved">Client account needed</span><h3>' + esc(title) + '</h3><p>' + esc(text) + '</p><p><a class="btn" href="' + prefix + 'sign-up/?next=' + encodeURIComponent(next) + '&role=client">Sign Up as Client</a> <a class="btn alt" href="' + prefix + 'sign-in/?next=' + encodeURIComponent(next) + '&role=client">Sign In</a></p></div>';
+    return '<div class="card"><span class="badge approved">Client account needed</span><h3>' + esc(title) + '</h3><p>' + esc(text) + '</p><p><a class="btn" href="' + prefix + 'sign-up/?next=' + encodeURIComponent(next) + '&role=client">Sign Up</a> <a class="btn alt" href="' + prefix + 'sign-in/?next=' + encodeURIComponent(next) + '&role=client">Sign In</a></p></div>';
   }
   async function clientAccess() {
     const gated = Boolean(grid || categoryGrid);
@@ -2493,7 +2523,7 @@ if (accountDashboard) {
     const text = role === "client"
       ? "You are signed in with a client account. New Jobs filters are for staff, so please sign in with a staff account to search open jobs by category, salary, age group and city."
       : "New Jobs filters are for signed in staff. Please sign up first as staff, then sign in with the same account to search open jobs by category, salary, age group and city.";
-    return '<div class="card"><span class="badge approved">Staff account needed</span><h3>' + esc(title) + '</h3><p>' + esc(text) + '</p><p><a class="btn" href="../sign-up/?next=for-employers&role=staff">Sign Up as Staff</a> <a class="btn alt" href="../sign-in/?next=for-employers&role=staff">Sign In</a></p></div>';
+    return '<div class="card"><span class="badge approved">Staff account needed</span><h3>' + esc(title) + '</h3><p>' + esc(text) + '</p><p><a class="btn" href="../sign-up/?next=for-employers&role=staff">Sign Up</a> <a class="btn alt" href="../sign-in/?next=for-employers&role=staff">Sign In</a></p></div>';
   }
   async function staffAccess() {
     if (!grid) return { allowed: true, role: "" };
