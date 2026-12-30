@@ -2179,6 +2179,7 @@ function shareSalaryLine(label, value) {
   if (number > 0 && /^[\d,]+$/.test(raw)) return label + " Rs " + number.toLocaleString("en-PK");
   return label + " " + raw.replace(/^rs\.?\s*/i, "Rs ");
 }
+const WA_CHANNEL_URL = "https://whatsapp.com/channel/0029VbEIZLPFi8xVO1z95a1A";
 function shareButton(title, text, url, dup) {
   const escAttr = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   return '<button class="btn alt share-btn" type="button" data-share-title="' + escAttr(title) + '" data-share-text="' + escAttr(text) + '" data-share-url="' + escAttr(url) + '"' + (dup ? ' tabindex="-1"' : "") + '>Share</button>';
@@ -2309,7 +2310,8 @@ document.addEventListener("click", async (event) => {
       shareSalaryLine("Expected salary", salary || row.expected_salary),
       cleanShareDetail(row.experience),
       row.verified_badge ? "Verified Staff at Easy Hiring Pakistan" : "Approved profile at Easy Hiring Pakistan",
-      "Contact details stay protected. Enquiry happens through our office."
+      "Contact details stay protected. Enquiry happens through our office.",
+      "Follow Easy Hiring Pakistan on WhatsApp Channel for new jobs and staff updates " + WA_CHANNEL_URL
     ].filter(Boolean).join("\n");
     const share = shareButton(name + ", " + role, shareText, shareUrl, dup);
     const footer = hired
@@ -2558,7 +2560,8 @@ document.addEventListener("click", async (event) => {
       shareDutyLine(row.duty_type || row.employment_type || packedJobLine(row, "Duty type"), row.timings || packedJobLine(row, "Timings")),
       salaryText(row) ? "Offered salary " + salaryText(row) : "",
       cleanShareDetail(row.description),
-      "Client name and contact details stay hidden. Enquiry happens through Easy Hiring Pakistan office."
+      "Client name and contact details stay hidden. Enquiry happens through Easy Hiring Pakistan office.",
+      "Follow Easy Hiring Pakistan on WhatsApp Channel for new jobs and staff updates " + WA_CHANNEL_URL
     ].filter(Boolean).join("\n");
     const share = shareButton(role + " job opening", shareText, shareUrl, dup);
     return '<article class="card job-card public-job-card' + (dup ? " dup" : "") + '"' + (dup ? ' aria-hidden="true"' : ' id="job-' + esc(row.id || "") + '"') + ">" +
