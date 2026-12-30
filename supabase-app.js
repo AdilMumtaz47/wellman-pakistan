@@ -2382,6 +2382,34 @@ document.addEventListener("click", async (event) => {
   }
   if (hiredGrid || document.getElementById("status-available-count")) {
     const setCount = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = Number(value || 0).toLocaleString("en-PK"); };
+    // Open Job Vacancies uses the same safe public view as New Jobs.
+    // It requests an exact count only, so no client detail is loaded
+    // for this card and the number stays correct beyond 100 jobs.
+    fetch(config.url + "/rest/v1/public_job_listings?select=id", {
+      headers: {
+        apikey: config.anonKey,
+        Authorization: "Bearer " + config.anonKey,
+        Prefer: "count=exact",
+        Range: "0-0"
+      }
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error("open jobs unavailable");
+        const range = res.headers.get("content-range") || "";
+        const total = Number(range.split("/")[1]);
+        if (Number.isFinite(total)) {
+          setCount("status-open-jobs-count", total);
+          return null;
+        }
+        return res.json();
+      })
+      .then((rows) => {
+        if (Array.isArray(rows)) setCount("status-open-jobs-count", rows.length);
+      })
+      .catch(() => {
+        // Leave the loading dots if the count cannot be checked,
+        // rather than showing a false zero.
+      });
     fetch(config.url + "/rest/v1/public_staff_status_counts?select=available_count,verification_pending_count,hired_count,rejected_count,blacklisted_count", { headers: { apikey: config.anonKey, Authorization: "Bearer " + config.anonKey } })
       .then((res) => res.ok ? res.json() : [])
       .then((rows) => {
