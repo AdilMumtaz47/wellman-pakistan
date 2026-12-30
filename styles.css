@@ -192,3 +192,23 @@ input,select,textarea{font-size:16px}
 
 @media(max-width:1450px) and (min-width:1241px){nav{gap:7px}nav a{font-size:12px}}
 @media(max-width:1500px){.topbar span:first-child{display:none}.topbar .wrap{justify-content:center;gap:22px}}
+
+/* Homepage intro slides first, staff and jobs up, filters down Dec 30 */
+.intro-slides{background:linear-gradient(135deg,#041e3a,#082f4d 58%,#0a3558);color:#fff;padding:30px 0 34px;overflow:hidden}
+.intro-slides-grid{display:grid;grid-template-columns:280px minmax(0,1fr);gap:28px;align-items:center}
+.intro-brand{background:linear-gradient(155deg,rgba(255,255,255,.98),rgba(236,248,255,.94));color:#12334d;border-radius:28px;padding:24px;box-shadow:0 24px 55px rgba(0,0,0,.24)}
+.intro-brand .panel-logo{margin-bottom:14px}.intro-brand p{margin:0 0 16px;color:#49657c;font-size:15px;line-height:1.6}
+.intro-channel{display:inline-flex;align-items:center;justify-content:center;background:#16a34a;color:#fff!important;text-decoration:none;font-weight:900;border-radius:999px;padding:12px 18px;min-height:48px}
+.intro-viewport{overflow:hidden;max-width:100%;padding:6px 2px 14px}
+.intro-track{display:flex;gap:16px;width:max-content;animation:intro-slide 16s linear infinite;will-change:transform}
+.intro-viewport:hover .intro-track,.intro-viewport:focus-within .intro-track,.intro-viewport:active .intro-track{animation-play-state:paused}
+.intro-card{flex:0 0 330px;min-height:178px;box-sizing:border-box;background:#fff;color:#12334d;border:1px solid #dbeafe;border-radius:24px;padding:24px;box-shadow:0 18px 42px rgba(0,0,0,.20)}
+.intro-card b{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,#13b7e8,#7b5ce0);color:#fff;margin-bottom:16px}
+.intro-card strong{display:block;color:#082f4d;font-size:21px;line-height:1.3;margin-bottom:8px}
+.intro-card span{display:block;color:#587086;font-size:15px;line-height:1.65}
+@keyframes intro-slide{to{transform:translateX(calc(-50% - 8px))}}
+.hero{padding-top:58px}.hero-grid{grid-template-columns:minmax(0,880px)}
+.home-filters-section{padding:18px 0 68px;background:#fbf8f1}.home-filters-section .hero-filters{margin-top:0}
+@media(max-width:900px){.intro-slides-grid{grid-template-columns:1fr;gap:18px}.intro-brand{padding:20px}.intro-card{flex-basis:min(84vw,340px)}}
+@media(max-width:680px){.intro-slides{padding:22px 0 24px}.intro-brand .panel-logo img{width:62px;height:62px}.intro-channel{width:100%;box-sizing:border-box}.intro-card{min-height:190px;padding:21px}.hero{padding-top:46px}}
+@media(prefers-reduced-motion:reduce){.intro-track{animation:none}.intro-viewport{overflow-x:auto}}
