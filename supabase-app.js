@@ -1459,6 +1459,13 @@ if (adminDashboard) {
       (kind === "staff" ? pvcPreview(row, index) : "") +
       "</div></article>";
   }
+  let adminFolder = "all";
+  document.querySelectorAll("[data-admin-folder]").forEach((btn) => btn.addEventListener("click", () => {
+    adminFolder = adminFolder === btn.dataset.adminFolder ? "all" : btn.dataset.adminFolder;
+    render();
+    const target = document.getElementById(adminFolder === "pending" ? "admin-pending-section" : adminFolder === "staff" ? "admin-staff-section" : "admin-clients-section");
+    if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+  }));
   function render() {
     const q = (searchEl.value || "").trim().toLowerCase();
     const editedFirst = (a, b) => (b[0].needs_review ? 1 : 0) - (a[0].needs_review ? 1 : 0);
@@ -1468,7 +1475,14 @@ if (adminDashboard) {
     document.getElementById("admin-staff").innerHTML = s.length ? s.map(([r, i]) => card(r, "staff", i)).join("") : '<div class="admin-empty">No staff applications found.</div>';
     document.getElementById("admin-client-count").textContent = clients.length;
     document.getElementById("admin-staff-count").textContent = staff.length;
-    document.getElementById("admin-new-count").textContent = [...clients, ...staff].filter((r) => r.needs_review || ["new", "pending", ""].includes(r.status || "")).length;
+    const isPending = (r) => r.needs_review || ["new", "pending", ""].includes(r.status || "");
+    document.getElementById("admin-new-count").textContent = [...clients, ...staff].filter(isPending).length;
+    const pending = [...c.filter(([r]) => isPending(r)).map(([r, i]) => [r, "client", i]), ...s.filter(([r]) => isPending(r)).map(([r, i]) => [r, "staff", i])];
+    document.getElementById("admin-pending").innerHTML = pending.length ? pending.map(([r, kind, i]) => card(r, kind, i)).join("") : '<div class="admin-empty">No new or pending records found.</div>';
+    document.getElementById("admin-clients-section").hidden = !(adminFolder === "all" || adminFolder === "client");
+    document.getElementById("admin-staff-section").hidden = !(adminFolder === "all" || adminFolder === "staff");
+    document.getElementById("admin-pending-section").hidden = adminFolder !== "pending";
+    document.querySelectorAll("[data-admin-folder]").forEach((btn) => { const on = btn.dataset.adminFolder === adminFolder; btn.classList.toggle("active", on); btn.setAttribute("aria-pressed", on ? "true" : "false"); const small = btn.querySelector("small"); if (small) small.textContent = on ? "Showing only this list, tap again for all" : "Tap to open"; });
   }
   async function load() {
     statusEl.hidden = false;
