@@ -2148,6 +2148,37 @@ if (accountDashboard) {
 // public details go in the share text. No phone, email, CNIC, home
 // address, client name or document detail is ever included. The link
 // points to the exact card on its listing page.
+function cleanShareDetail(text) {
+  return String(text || "")
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter((line) => line && !/^(client name|area|timings|duty type|duty preference|offered salary|expected salary|preferred age|start date|mobile|phone|email|cnic|date of birth|father or spouse name|guardian name|guarantor name|guarantor relation|guarantor phone|reference introduced by|reference phone|location latitude|location longitude|location accuracy metres|location captured at|edited, office review needed)\s*:/i.test(line))
+    .join(" ")
+    .replace(/\b(client name|mobile|phone|email|cnic)\s*:\s*[^.\n]*/gi, "")
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "")
+    .replace(/\b\d{5}-\d{7}-\d\b/g, "")
+    .replace(/\+?\d[\d\s-]{8,}\d/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim()
+    .slice(0, 220);
+}
+function shareDutyLine(duty, timings) {
+  const clean = (v) => String(v || "").replace(/\s+/g, " ").trim().replace(/[.]+$/, "");
+  let dutyText = clean(duty);
+  let timingText = clean(timings);
+  if (/^24\s*\/\s*7$/i.test(timingText)) timingText = "";
+  if (/live\s*in/i.test(dutyText) && !/24\s*hours/i.test(dutyText)) dutyText = dutyText.replace(/live\s*in/i, "Live in (24 hours)");
+  if (dutyText && timingText && dutyText.toLowerCase().includes(timingText.toLowerCase())) timingText = "";
+  return [dutyText, timingText].filter(Boolean).join(", ");
+}
+function shareSalaryLine(label, value) {
+  const raw = String(value == null ? "" : value).replace(/\s+/g, " ").trim();
+  if (!raw) return "";
+  const number = Number(raw.replace(/[^0-9.]/g, ""));
+  if (number > 0 && /^rs\.?\s*[\d,]+(?:\s*(?:per month|\/month|monthly))?$/i.test(raw)) return label + " Rs " + number.toLocaleString("en-PK");
+  if (number > 0 && /^[\d,]+$/.test(raw)) return label + " Rs " + number.toLocaleString("en-PK");
+  return label + " " + raw.replace(/^rs\.?\s*/i, "Rs ");
+}
 function shareButton(title, text, url, dup) {
   const escAttr = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   return '<button class="btn alt share-btn" type="button" data-share-title="' + escAttr(title) + '" data-share-text="' + escAttr(text) + '" data-share-url="' + escAttr(url) + '"' + (dup ? ' tabindex="-1"' : "") + '>Share</button>';
@@ -2271,7 +2302,15 @@ document.addEventListener("click", async (event) => {
       .filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== "");
     const waText = encodeURIComponent("Assalamualaikum\nI am " + (clientIdentity.name || "........") + " From " + (clientIdentity.city || "........") + "\nI want to Hire the " + role + " profile " + name + " from Easy Hiring Pakistan. Please contact me back to initiate the hiring process of the said Staff.");
     const shareUrl = "https://www.easyhiringpakistan.com/worker-profiles/#staff-profile-" + encodeURIComponent(row.id || "");
-    const shareText = [name + ", " + role, (row.job_city || packedLine(row, "Want job in city") || row.city) ? "Want job in " + (row.job_city || packedLine(row, "Want job in city") || row.city) : "", salary ? "Expected salary Rs " + salary.toLocaleString("en-PK") : "", row.verified_badge ? "Verified Staff at Easy Hiring Pakistan" : "Approved profile at Easy Hiring Pakistan", "Contact details stay protected. Enquiry happens through our office."].filter(Boolean).join(". ");
+    const wantCity = row.job_city || packedLine(row, "Want job in city") || row.city;
+    const shareText = [
+      name + ", " + role + (wantCity ? " available for work in " + wantCity : ""),
+      shareDutyLine(row.duty_preference || packedLine(row, "Duty preference"), ""),
+      shareSalaryLine("Expected salary", salary || row.expected_salary),
+      cleanShareDetail(row.experience),
+      row.verified_badge ? "Verified Staff at Easy Hiring Pakistan" : "Approved profile at Easy Hiring Pakistan",
+      "Contact details stay protected. Enquiry happens through our office."
+    ].filter(Boolean).join("\n");
     const share = shareButton(name + ", " + role, shareText, shareUrl, dup);
     const footer = hired
       ? '<p>Hired through Easy Hiring Pakistan. Contact details stay protected.</p><p class="card-actions">' + share + "</p>"
@@ -2489,9 +2528,13 @@ document.addEventListener("click", async (event) => {
       .slice(0, 280);
   }
   function salaryText(row) {
-    if (row.offered_salary) return String(row.offered_salary);
-    if (row.salary_min) return "Rs " + Number(row.salary_min).toLocaleString("en-PK") + " per month";
+    if (row.offered_salary) return shareSalaryLine("", row.offered_salary).trim();
+    if (row.salary_min) return "Rs " + Number(row.salary_min).toLocaleString("en-PK");
     return "";
+  }
+  function packedJobLine(row, labelText) {
+    const line = String(row.description || "").split("\n").find((l) => l.toLowerCase().startsWith(labelText.toLowerCase() + ":"));
+    return line ? line.slice(labelText.length + 1).trim() : "";
   }
   function card(row, dup) {
     const role = row.role_needed || "Staff";
@@ -2509,7 +2552,14 @@ document.addEventListener("click", async (event) => {
     ].filter(([, v]) => v != null && v !== "");
     const waText = encodeURIComponent("Assalamualaikum, I want to ask about the " + role + " job opening in " + (row.city || "Pakistan") + " on Easy Hiring Pakistan. Please share details through your office.");
     const shareUrl = "https://www.easyhiringpakistan.com/for-employers/#job-" + encodeURIComponent(row.id || "");
-    const shareText = [role + " job opening" + (row.city ? " in " + row.city : ""), row.duty_type || row.employment_type || "", row.timings || "", salaryText(row) ? "Offered salary " + salaryText(row) : "", "Client name and contact details stay hidden. Enquiry happens through Easy Hiring Pakistan office."].filter(Boolean).join(". ");
+    const jobArea = row.area || packedJobLine(row, "Area");
+    const shareText = [
+      role + " job opening" + (row.city ? " in " + row.city : "") + (jobArea ? " (" + jobArea + ")" : ""),
+      shareDutyLine(row.duty_type || row.employment_type || packedJobLine(row, "Duty type"), row.timings || packedJobLine(row, "Timings")),
+      salaryText(row) ? "Offered salary " + salaryText(row) : "",
+      cleanShareDetail(row.description),
+      "Client name and contact details stay hidden. Enquiry happens through Easy Hiring Pakistan office."
+    ].filter(Boolean).join("\n");
     const share = shareButton(role + " job opening", shareText, shareUrl, dup);
     return '<article class="card job-card public-job-card' + (dup ? " dup" : "") + '"' + (dup ? ' aria-hidden="true"' : ' id="job-' + esc(row.id || "") + '"') + ">" +
       '<span class="badge">Open job</span>' +
