@@ -348,7 +348,7 @@ function whatsappMessage(kind) {
   return lines.filter(Boolean).join("\n");
 }
 function whatsappUrl(kind) {
-  return "https://wa.me/923215252052?text=" + encodeURIComponent(whatsappMessage(kind));
+  return "https://wa.me/923358553964?text=" + encodeURIComponent(whatsappMessage(kind));
 }
 function openWhatsApp(kind, preopened) {
   const url = whatsappUrl(kind);
@@ -1268,7 +1268,7 @@ if (adminDashboard) {
       "</div></div></div>" +
       '<div class="pvc-card pvc-back" aria-label="Employee card back"><img class="pvc-logo" src="../images/logo.png" alt=""><h4>EASY HIRING PAKISTAN</h4>' +
       '<span class="pvc-badge' + d.badge.cls + '">✓ ' + esc(d.badge.text.toUpperCase()) + "</span>" +
-      '<div class="pvc-back-lines"><div><b>Employee ID:</b> ' + esc(d.id) + '</div><div><b>Office Address:</b> Office No 5, Sardar Arcade, G 11 Markaz, Islamabad</div><div><b>WhatsApp:</b> 0321 5252052</div><div><b>HR Email:</b> hr@easyhiringpakistan.com</div><div>If found, please return to Easy Hiring Pakistan.</div></div>' +
+      '<div class="pvc-back-lines"><div><b>Employee ID:</b> ' + esc(d.id) + '</div><div><b>Office Address:</b> Office No 5, Sardar Arcade, G 11 Markaz, Islamabad</div><div><b>WhatsApp:</b> 0335 855 3964</div><div><b>HR Email:</b> hr@easyhiringpakistan.com</div><div>If found, please return to Easy Hiring Pakistan.</div></div>' +
       '<div class="pvc-sign"><i></i>Authorized Signature</div></div>' +
       "</div>" +
       '<div class="pvc-actions"><button type="button" data-pvc-download="front:' + index + '">Download front JPG</button><button type="button" data-pvc-download="back:' + index + '">Download back JPG</button><button type="button" data-pvc-print="' + index + '">Print PVC card</button></div>' +
@@ -1379,7 +1379,7 @@ if (adminDashboard) {
       const lines = [
         ["Employee ID: ", d.id],
         ["Office Address: ", "Office No 5, Sardar Arcade, G 11 Markaz, Islamabad"],
-        ["WhatsApp: ", "0321 5252052"],
+        ["WhatsApp: ", "0335 855 3964"],
         ["HR Email: ", "hr@easyhiringpakistan.com"]
       ];
       let ly = 372;
@@ -2316,7 +2316,7 @@ document.addEventListener("click", async (event) => {
     const share = shareButton(name + ", " + role, shareText, shareUrl, dup);
     const footer = hired
       ? '<p>Hired through Easy Hiring Pakistan. Contact details stay protected.</p><p class="card-actions">' + share + "</p>"
-      : '<p>Contact details stay protected. Select this profile and our office will guide the next step.</p><p class="card-actions"><a class="btn" href="https://wa.me/923215252052?text=' + waText + '"' + (dup ? ' tabindex="-1"' : "") + '>Select This Profile on WhatsApp</a>' + share + "</p>";
+      : '<p>Contact details stay protected. Select this profile and our office will guide the next step.</p><p class="card-actions"><a class="btn" href="https://wa.me/923358553964?text=' + waText + '"' + (dup ? ' tabindex="-1"' : "") + '>Select This Profile on WhatsApp</a>' + share + "</p>";
     return '<article class="card job-card public-staff-card' + (dup ? " dup" : "") + '"' + (dup ? ' aria-hidden="true"' : ' id="staff-profile-' + esc(row.id || "") + '"') + ">" + approvalStamp(row) + badge + "<h3>" + esc(name) + "</h3><p>" +
       lines.map(([k, v]) => "<strong>" + esc(k) + "</strong> " + esc(v)).join("<br>") +
       "</p>" + footer + "</article>";
@@ -2331,7 +2331,7 @@ document.addEventListener("click", async (event) => {
     return '<div class="slide-card"' + (dup ? ' aria-hidden="true"' : "") + '>' + badge + "<strong>" + esc(row.full_name || "Approved staff profile") + "</strong><span>" + esc(sub) + "</span></div>";
   }
   function emptyCard(title, text) {
-    return '<div class="card"><span class="badge approved">No matching profile yet</span><h3>' + esc(title) + '</h3><p>' + esc(text) + '</p><p><a class="btn" href="https://wa.me/923215252052?text=' + encodeURIComponent("Assalamualaikum, I am looking for staff through Easy Hiring Pakistan. Please guide me about available approved profiles.") + '">Ask Our Office on WhatsApp</a></p></div>';
+    return '<div class="card"><span class="badge approved">No matching profile yet</span><h3>' + esc(title) + '</h3><p>' + esc(text) + '</p><p><a class="btn" href="https://wa.me/923358553964?text=' + encodeURIComponent("Assalamualaikum, I am looking for staff through Easy Hiring Pakistan. Please guide me about available approved profiles.") + '">Ask Our Office on WhatsApp</a></p></div>';
   }
   function signUpPrompt(role) {
     const isCategory = Boolean(categoryGrid);
@@ -2380,7 +2380,7 @@ document.addEventListener("click", async (event) => {
     const headers = { apikey: config.anonKey, Authorization: "Bearer " + config.anonKey };
     return fetch(primary, { headers }).then((res) => res.ok ? res.json() : fetch(fallback, { headers }).then((r) => (r.ok ? r.json() : [])));
   }
-  if (hiredGrid) {
+  if (hiredGrid || document.getElementById("status-available-count")) {
     const setCount = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = Number(value || 0).toLocaleString("en-PK"); };
     fetch(config.url + "/rest/v1/public_staff_status_counts?select=available_count,verification_pending_count,hired_count,rejected_count,blacklisted_count", { headers: { apikey: config.anonKey, Authorization: "Bearer " + config.anonKey } })
       .then((res) => res.ok ? res.json() : [])
@@ -2405,6 +2405,7 @@ document.addEventListener("click", async (event) => {
           setCount("status-blacklisted-count", 0);
         });
       });
+    if (hiredGrid) {
     const hiredUrl = config.url + "/rest/v1/public_hired_profiles?select=" + staffSelect.replace("expected_salary,", "") + "&order=created_at.desc&limit=100";
     const hiredUrlOld = config.url + "/rest/v1/public_hired_profiles?select=" + staffSelectOld.replace("expected_salary,", "") + "&order=created_at.desc&limit=100";
     fetchRows(hiredUrl, hiredUrlOld)
@@ -2422,6 +2423,7 @@ document.addEventListener("click", async (event) => {
       .catch(() => {
         hiredGrid.innerHTML = '<div class="card"><span class="badge hired">Hired staff</span><h3>Hired profiles could not load</h3><p>Please refresh this page or ask our office on WhatsApp.</p></div>';
       });
+    }
   }
   clientAccess().then((access) => {
     if (!access.allowed) {
@@ -2570,7 +2572,7 @@ document.addEventListener("click", async (event) => {
       lines.map(([k, v]) => "<strong>" + esc(k) + "</strong> " + esc(v)).join("<br>") +
       "</p>" + (details ? "<p>" + esc(details) + "</p>" : "") +
       "<p>Client name and contact details stay hidden. Ask our office about this job and we will guide the next step.</p>" +
-      '<p class="card-actions"><a class="btn" href="https://wa.me/923215252052?text=' + waText + '"' + (dup ? ' tabindex="-1"' : "") + ">Ask About This Job on WhatsApp</a>" + share + "</p></article>";
+      '<p class="card-actions"><a class="btn" href="https://wa.me/923358553964?text=' + waText + '"' + (dup ? ' tabindex="-1"' : "") + ">Ask About This Job on WhatsApp</a>" + share + "</p></article>";
   }
 
   // Start Here mini slide, real open jobs at normal speed, client
@@ -2621,7 +2623,7 @@ document.addEventListener("click", async (event) => {
     return min <= jobMax && jobMin <= max;
   }
   function emptyCard(title, text) {
-    return '<div class="card"><span class="badge approved">No matching job yet</span><h3>' + esc(title) + '</h3><p>' + esc(text) + '</p><p><a class="btn" href="https://wa.me/923215252052?text=' + encodeURIComponent("Assalamualaikum, I am looking for work through Easy Hiring Pakistan. Please guide me about open jobs.") + '">Ask Our Office on WhatsApp</a></p></div>';
+    return '<div class="card"><span class="badge approved">No matching job yet</span><h3>' + esc(title) + '</h3><p>' + esc(text) + '</p><p><a class="btn" href="https://wa.me/923358553964?text=' + encodeURIComponent("Assalamualaikum, I am looking for work through Easy Hiring Pakistan. Please guide me about open jobs.") + '">Ask Our Office on WhatsApp</a></p></div>';
   }
   function signUpPrompt(role) {
     const title = role === "client" ? "Staff sign in is needed for job filters" : "Sign up as staff to filter jobs";
