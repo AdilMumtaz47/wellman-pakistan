@@ -1511,6 +1511,37 @@ if (adminDashboard) {
     const needsReview = status === "pending" && (row.needs_review === true || (row.needs_review == null && Boolean(editLine)));
     const editedWhen = row.edited_at ? new Date(row.edited_at).toLocaleString() : editLine ? editLine.slice("Edited, office review needed:".length).trim() : "";
     const editAlert = needsReview ? '<p class="admin-edit-alert">Edited profile, office review needed' + (editedWhen ? " on " + esc(editedWhen) : "") + (kind === "staff" ? ". The badge is removed and this profile is hidden from the main display until you approve it again." : ". This job is hidden from New Jobs until you set it Open again.") + "</p>" : "";
+    const packedValue = (t) => { const l = String(row.experience || "").split("\n").find((x) => x.startsWith(t + ":")); return l ? l.slice(t.length + 1).trim() : ""; };
+    const cleanExperience = String(row.experience || "").split("\nQualifications:")[0].trim();
+    const editInput = (name, labelText, value, type) => '<label>' + esc(labelText) + '<input data-profile-field="' + name + '" type="' + (type || "text") + '" value="' + esc(value || "") + '"></label>';
+    const editSelect = (name, labelText, value, options) => {
+      const opts = [...options];
+      if (value && !opts.includes(value)) opts.push(value);
+      return '<label>' + esc(labelText) + '<select data-profile-field="' + name + '">' + opts.map((o) => '<option value="' + esc(o) + '"' + (o === value ? " selected" : "") + '>' + esc(o) + '</option>').join("") + '</select></label>';
+    };
+    const profileEdit = kind === "staff" ? '<div class="admin-profile-edit" data-profile-edit-box hidden><h4>Edit this staff profile</h4><p>Admin can correct the complete staff record here. Documents, status and badge stay unchanged. Private contact details stay admin only.</p><div class="admin-profile-edit-grid">' +
+      editInput("full_name", "Full name", titleFor(row, kind)) +
+      editSelect("role_applied", "Job category", row.role_applied || "", ["Nursing Staff", "Patient Attendants", "Elder Care", "House Maids", "Babysitter and Nannies", "Chef and Cook", "Batman and Helper", "Driver", "Security Guards", "Office Staff", "Couple Job", "Online Quran Teachers", "Beauticians"]) +
+      editInput("office_job_name", "Office job name", row.office_job_name || packedValue("Office job name")) +
+      editSelect("duty_preference", "Duty preference", row.duty_preference || packedValue("Duty preference"), ["Live in (24 hours)", "12 hours duty", "Both live in and 12 hours suit me"]) +
+      editInput("expected_salary", "Expected salary", row.expected_salary || "", "number") +
+      editInput("qualifications", "Qualifications", row.qualifications || packedValue("Qualifications")) +
+      '<label class="full">Experience<textarea data-profile-field="experience" rows="4">' + esc(cleanExperience) + '</textarea></label>' +
+      editInput("area", "Area", row.area || packedValue("Area")) +
+      editInput("home_city", "From home district", row.home_city || packedValue("From home city")) +
+      editInput("job_city", "Want job in district", row.job_city || packedValue("Want job in city") || row.city || "") +
+      editInput("age", "Age", row.age || packedValue("Age"), "number") +
+      editInput("date_of_birth", "Date of birth", row.date_of_birth ? String(row.date_of_birth).slice(0, 10) : "", "date") +
+      editInput("phone", "Mobile or WhatsApp", row.phone || packedValue("Mobile"), "tel") +
+      editInput("email", "Email", row.email || packedValue("Email"), "email") +
+      editInput("cnic", "CNIC number", row.cnic || "") +
+      editInput("guardian_name", "Father or spouse name", row.guardian_name || packedValue("Father or spouse name")) +
+      editInput("guarantor_name", "Guarantor name", row.guarantor_name || packedValue("Guarantor name")) +
+      editInput("guarantor_relation", "Guarantor relation", row.guarantor_relation || packedValue("Guarantor relation")) +
+      editInput("guarantor_phone", "Guarantor phone", row.guarantor_phone || packedValue("Guarantor phone"), "tel") +
+      editInput("reference_name", "Reference introduced by", row.reference_name || packedValue("Reference introduced by")) +
+      editInput("reference_phone", "Reference phone", row.reference_phone || packedValue("Reference phone"), "tel") +
+      '</div><p style="margin:14px 0 0"><button type="button" data-profile-save="' + index + '">Save profile details</button></p></div>' : "";
     const docButtons = docs.map((d, i) => '<button type="button" class="admin-doc" data-doc="' + index + ":" + i + '">Open ' + esc(d.name) + "</button>").join("");
     return '<article class="admin-card"><div class="admin-card-head"><div><h3>' + esc(titleFor(row, kind)) + '</h3><p class="admin-meta">' + esc([row.role_needed || row.role_applied, kind === "staff" ? ((row.home_city ? "From " + row.home_city : "") + (row.job_city || row.city ? " Want job in " + (row.job_city || row.city) : "")) : row.city, when].filter(Boolean).join(" | ")) + '</p></div><span class="admin-badge' + adminBadgeClass + '">' + esc(needsReview ? "Edited, review needed" : statusLabel(status)) + '</span></div>' + editAlert +
       '<div class="admin-fields">' + fieldsFor(row, kind).map(([k, v]) => '<div class="admin-field"><strong>' + esc(k) + "</strong><span>" + esc(v) + "</span></div>").join("") + "</div>" +
@@ -1518,10 +1549,12 @@ if (adminDashboard) {
       (kind === "staff" ? '<label class="admin-verified"><input type="checkbox" data-verified="staff:' + index + '"' + (row.verified_badge ? " checked" : "") + '> Green Verified badge on main display</label>' : "") +
       '<button type="button" data-save="' + kind + ":" + index + '">' + (kind === "staff" ? "Save status and badge" : "Save status") + "</button>" +
         '<button type="button" data-pdf="' + kind + ":" + index + '">Download full PDF record</button>' +
+        (kind === "staff" ? '<button type="button" class="admin-doc" data-profile-toggle="' + index + '">Edit staff profile</button>' : "") +
         (kind === "staff" ? '<button type="button" class="admin-doc" data-pvc-toggle="' + index + '">Employee PVC card</button>' : "") + docButtons + '<button type="button" class="admin-delete" data-delete="' + kind + ":" + index + '">' + (kind === "staff" ? "Delete this profile" : "Delete this record") + "</button>" +
       (kind === "staff"
         ? '<p class="admin-save-help"><strong>How to use Save status and badge.</strong> Choose the status first. Tick the green Verified badge box only when verification is complete. Then press Save status and badge. Approved profiles show on the main display. Hired profiles show on the Staff Status page. Rejected and blacklisted profiles stay hidden and are counted without names. With the box ticked the public badge is green. Without the tick the public badge is yellow and says Approved profile. Nothing changes until you press save.</p>'
         : '<p class="admin-save-help"><strong>How to use Save status.</strong> Choose the status first, then press Save status. Open and other active statuses show this job on the New Jobs display with client name and contact details hidden. Hired or Closed hides the job from the display. Nothing changes until you press save.</p>') +
+      profileEdit +
       (kind === "staff" ? pvcPreview(row, index) : "") +
       "</div></article>";
   }
@@ -2070,6 +2103,8 @@ if (adminDashboard) {
     const pvcToggle = event.target.closest("[data-pvc-toggle]");
     const pvcDownload = event.target.closest("[data-pvc-download]");
     const pvcPrint = event.target.closest("[data-pvc-print]");
+    const profileToggle = event.target.closest("[data-profile-toggle]");
+    const profileSave = event.target.closest("[data-profile-save]");
     try {
       if (save) {
         const [kind, index] = save.dataset.save.split(":");
@@ -2108,6 +2143,104 @@ if (adminDashboard) {
           (kind === "client" ? (["placed", "closed"].includes(value) ? " This job is now hidden from the New Jobs display." : " This job shows on the New Jobs display with client name and contact details hidden.") : "") +
           (wasEdited ? " The red edited review alert is cleared." : "") +
           badgeNote;
+        render();
+      } else if (profileToggle) {
+        const article = profileToggle.closest(".admin-card");
+        const box = article && article.querySelector("[data-profile-edit-box]");
+        if (box) {
+          box.hidden = !box.hidden;
+          profileToggle.textContent = box.hidden ? "Edit staff profile" : "Hide profile edit";
+          if (!box.hidden) box.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      } else if (profileSave) {
+        const index = Number(profileSave.dataset.profileSave);
+        const row = staff[index];
+        const article = profileSave.closest(".admin-card");
+        const field = (name) => {
+          const el = article && article.querySelector('[data-profile-field="' + name + '"]');
+          return el ? el.value.trim() : "";
+        };
+        const values = {};
+        ["full_name", "role_applied", "office_job_name", "duty_preference", "expected_salary", "qualifications", "experience", "area", "home_city", "job_city", "age", "date_of_birth", "phone", "email", "cnic", "guardian_name", "guarantor_name", "guarantor_relation", "guarantor_phone", "reference_name", "reference_phone"].forEach((name) => { values[name] = field(name); });
+        if (!values.full_name || !values.role_applied || !values.experience || !values.qualifications || !values.area || !values.home_city || !values.job_city) throw new Error("Please fill name, category, experience, qualifications, area, home district and want job district before saving.");
+        profileSave.disabled = true;
+        profileSave.textContent = "Saving profile details";
+        const replacements = {
+          "Qualifications": values.qualifications,
+          "Office job name": values.office_job_name,
+          "Duty preference": values.duty_preference,
+          "Father or spouse name": values.guardian_name,
+          "Age": values.age,
+          "From home city": values.home_city,
+          "Want job in city": values.job_city,
+          "City": values.job_city,
+          "Area": values.area,
+          "Mobile": values.phone,
+          "Email": values.email,
+          "Guarantor name": values.guarantor_name,
+          "Guarantor relation": values.guarantor_relation,
+          "Guarantor phone": values.guarantor_phone,
+          "Reference introduced by": values.reference_name,
+          "Reference phone": values.reference_phone
+        };
+        const seen = new Set();
+        const experienceParts = String(row.experience || "").split("\nQualifications:");
+        const packedSource = experienceParts.length > 1
+          ? ["Qualifications:" + experienceParts.slice(1).join("\nQualifications:")]
+          : String(row.experience || "").split("\n").filter((line) => /^(Office job name|Duty preference|Father or spouse name|Age|From home city|Want job in city|City|Area|Mobile|Email|Guarantor name|Guarantor relation|Guarantor phone|Reference introduced by|Reference phone|Location latitude|Location longitude|Location accuracy metres|Location captured at):/.test(line));
+        const packedLines = packedSource.join("\n").split("\n").filter((line) => {
+          const match = line.match(/^([^:]+):/);
+          return match && !line.startsWith("Edited, office review needed:");
+        }).map((line) => {
+          const key = line.slice(0, line.indexOf(":")).trim();
+          if (Object.prototype.hasOwnProperty.call(replacements, key)) {
+            seen.add(key);
+            return replacements[key] ? key + ": " + replacements[key] : "";
+          }
+          return line;
+        }).filter(Boolean);
+        Object.entries(replacements).forEach(([key, value]) => {
+          if (value && !seen.has(key)) packedLines.push(key + ": " + value);
+        });
+        const nameParts = values.full_name.split(" ").filter(Boolean);
+        const payload = {
+          full_name: values.full_name,
+          first_name: nameParts[0] || "",
+          second_name: nameParts.slice(1).join(" "),
+          role_applied: values.role_applied,
+          office_job_name: values.office_job_name || null,
+          duty_preference: values.duty_preference || null,
+          expected_salary: values.expected_salary ? Number(String(values.expected_salary).replace(/[^0-9.]/g, "")) : null,
+          experience: [values.experience, ...packedLines].filter(Boolean).join("\n"),
+          qualifications: values.qualifications,
+          area: values.area,
+          home_city: values.home_city,
+          job_city: values.job_city,
+          city: values.job_city,
+          age: values.age ? Number(values.age) : null,
+          date_of_birth: values.date_of_birth || null,
+          phone: values.phone,
+          email: values.email,
+          cnic: values.cnic,
+          guardian_name: values.guardian_name,
+          guarantor_name: values.guarantor_name,
+          guarantor_relation: values.guarantor_relation,
+          guarantor_phone: values.guarantor_phone,
+          reference_name: values.reference_name,
+          reference_phone: values.reference_phone || null
+        };
+        let result = await supabase.from("staff_applications").update(payload).eq("id", row.id).select("id");
+        for (let attempt = 0; attempt < 4 && result.error; attempt++) {
+          const column = unknownColumn(result.error);
+          if (!column || !(column in payload)) break;
+          delete payload[column];
+          result = await supabase.from("staff_applications").update(payload).eq("id", row.id).select("id");
+        }
+        if (result.error) throw result.error;
+        if (!result.data || !result.data.length) throw new Error("Profile details could not be saved for this record.");
+        Object.assign(row, payload);
+        statusEl.hidden = false;
+        statusEl.textContent = "Profile details saved for " + titleFor(row, "staff") + ". Corrected staff record now shows on the profile.";
         render();
       } else if (del) {
         const [kind, index] = del.dataset.delete.split(":");
@@ -2169,6 +2302,7 @@ if (adminDashboard) {
       if (pvcDownload) pvcDownload.disabled = false;
       if (pvcPrint) pvcPrint.disabled = false;
       if (del) { del.disabled = false; del.textContent = "Delete this profile"; }
+      if (profileSave) { profileSave.disabled = false; profileSave.textContent = "Save profile details"; }
     }
   });
   searchEl.addEventListener("input", render);
