@@ -513,6 +513,59 @@ function warmAuthConnection() {
   } catch (error) {}
 }
 
+
+// Visitor welcome popup. It appears once in a visit for a person who
+// is not signed in. Closing it remembers the choice for this visit,
+// so public browsing continues without repeated interruption.
+function showVisitorWelcomePopup(home) {
+  const path = window.location.pathname;
+  if (/\/(sign-in|sign-up|account|admin)\//.test(path)) return;
+  try {
+    if (sessionStorage.getItem("easyHiringVisitorPopupDismissed") === "1") return;
+  } catch (error) {}
+  if (document.getElementById("visitor-welcome-popup")) return;
+  const overlay = document.createElement("div");
+  overlay.id = "visitor-welcome-popup";
+  overlay.className = "visitor-popup-overlay";
+  overlay.innerHTML =
+    '<section class="visitor-popup" role="dialog" aria-modal="true" aria-labelledby="visitor-popup-title" aria-describedby="visitor-popup-text">' +
+      '<button class="visitor-popup-close" type="button" aria-label="Close welcome message">&times;</button>' +
+      '<p class="visitor-popup-eyebrow">Welcome to Easy Hiring Pakistan</p>' +
+      '<h2 id="visitor-popup-title">Sign up to access more</h2>' +
+      '<p id="visitor-popup-text">You can browse our public services, staff status and safe public updates without an account. Sign up to access more jobs, see and hire staff, filter staff profiles and filter jobs for your needs.</p>' +
+      '<ul class="visitor-popup-list">' +
+        '<li>Looking for work, see more available jobs and apply as staff.</li>' +
+        '<li>Looking to hire, see staff profiles and send your hiring need.</li>' +
+        '<li>Contact details stay protected through our office.</li>' +
+      '</ul>' +
+      '<div class="visitor-popup-actions">' +
+        '<a class="visitor-popup-signup" href="' + home + 'sign-up/">Sign Up</a>' +
+        '<a class="visitor-popup-signin" href="' + home + 'sign-in/">Sign In</a>' +
+      '</div>' +
+      '<button class="visitor-popup-cancel" type="button">Cancel and browse public content</button>' +
+    '</section>';
+  const close = () => {
+    try { sessionStorage.setItem("easyHiringVisitorPopupDismissed", "1"); } catch (error) {}
+    overlay.remove();
+    document.body.classList.remove("visitor-popup-open");
+  };
+  overlay.querySelector(".visitor-popup-close").addEventListener("click", close);
+  overlay.querySelector(".visitor-popup-cancel").addEventListener("click", close);
+  overlay.addEventListener("click", (event) => {
+    if (event.target === overlay) close();
+  });
+  overlay.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") close();
+  });
+  window.setTimeout(() => {
+    if (document.getElementById("visitor-welcome-popup")) return;
+    document.body.appendChild(overlay);
+    document.body.classList.add("visitor-popup-open");
+    const closeButton = overlay.querySelector(".visitor-popup-close");
+    if (closeButton) closeButton.focus();
+  }, 700);
+}
+
 // Header account state on every page.
 async function updateHeaderAuth() {
   const box = document.querySelector(".auth-actions");
@@ -520,8 +573,11 @@ async function updateHeaderAuth() {
   try {
     const supabase = await getClient();
     const user = await currentUser(supabase);
-    if (!user) return;
     const home = box.dataset.home || "./";
+    if (!user) {
+      showVisitorWelcomePopup(home);
+      return;
+    }
     let role = "";
     try {
       const { data } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();

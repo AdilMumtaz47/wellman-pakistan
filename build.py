@@ -251,6 +251,23 @@ input,select,textarea{font-size:16px}
 @media(max-width:900px){.intro-slides-grid{grid-template-columns:1fr;gap:18px}.intro-brand{padding:20px}.intro-card{flex-basis:min(84vw,340px)}}
 @media(max-width:680px){.intro-slides{padding:22px 0 24px}.intro-brand .panel-logo img{width:62px;height:62px}.intro-channel{width:100%;box-sizing:border-box}.intro-card{min-height:190px;padding:21px}.hero{padding-top:46px}}
 @media(prefers-reduced-motion:reduce){.intro-track{animation:none}.intro-viewport{overflow-x:auto}}
+
+/* Visitor welcome popup Dec 31 */
+body.visitor-popup-open{overflow:hidden}
+.visitor-popup-overlay{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(4,32,51,.62);backdrop-filter:blur(5px);box-sizing:border-box}
+.visitor-popup{position:relative;width:min(100%,560px);max-height:calc(100vh - 36px);overflow:auto;background:#fff;color:#17384f;border:1px solid #bae6fd;border-radius:26px;padding:34px;box-shadow:0 28px 80px rgba(4,32,51,.35);box-sizing:border-box}
+.visitor-popup-close{position:absolute;top:14px;right:14px;width:48px;height:48px;border:0;border-radius:999px;background:#e0f2fe;color:#075985;font-size:32px;line-height:1;cursor:pointer}
+.visitor-popup-close:focus-visible,.visitor-popup-cancel:focus-visible,.visitor-popup-signup:focus-visible,.visitor-popup-signin:focus-visible{outline:3px solid #38bdf8;outline-offset:3px}
+.visitor-popup-eyebrow{margin:0 56px 8px 0;color:#0284c7;font-size:13px;font-weight:900;letter-spacing:.08em;text-transform:uppercase}
+.visitor-popup h2{margin:0 48px 14px 0;color:#082f4d;font-size:clamp(30px,6vw,44px);line-height:1.08}
+.visitor-popup p{font-size:17px;line-height:1.65}
+.visitor-popup-list{margin:18px 0;padding-left:22px;line-height:1.65;font-weight:700}
+.visitor-popup-actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:24px}
+.visitor-popup-signup,.visitor-popup-signin{display:flex;align-items:center;justify-content:center;min-height:54px;border-radius:999px;font-weight:900;text-decoration:none}
+.visitor-popup-signup{background:linear-gradient(135deg,#0284c7,#075985);color:#fff}
+.visitor-popup-signin{background:#fff;color:#075985;border:2px solid #7dd3fc}
+.visitor-popup-cancel{width:100%;min-height:52px;margin-top:12px;border:0;border-radius:999px;background:#f1f5f9;color:#334155;font:inherit;font-weight:900;cursor:pointer}
+@media(max-width:560px){.visitor-popup-overlay{align-items:flex-end;padding:12px}.visitor-popup{max-height:calc(100vh - 24px);border-radius:24px;padding:28px 22px 22px}.visitor-popup h2{font-size:32px}.visitor-popup p{font-size:16px}.visitor-popup-actions{grid-template-columns:1fr}.visitor-popup-signup,.visitor-popup-signin{min-height:56px}}
 """
 _ASSET_VERSION=None
 def asset_version():
