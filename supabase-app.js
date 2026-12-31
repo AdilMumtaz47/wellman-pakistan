@@ -2639,33 +2639,45 @@ document.addEventListener("click", async (event) => {
   if (hiredGrid || document.getElementById("status-available-count")) {
     const setCount = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = Number(value || 0).toLocaleString("en-PK"); };
     // Open Job Vacancies uses the same safe public view as New Jobs.
-    // It requests an exact count only, so no client detail is loaded
-    // for this card and the number stays correct beyond 100 jobs.
-    fetch(config.url + "/rest/v1/public_job_listings?select=id", {
-      headers: {
-        apikey: config.anonKey,
-        Authorization: "Bearer " + config.anonKey,
-        Prefer: "count=exact",
-        Range: "0-0"
+    // Plain id fetch with the same headers as the staff counts that
+    // load reliably, plus timeout, retries and a clear fallback, so
+    // the card can never stay stuck on loading dots. The earlier
+    // exact count request used extra Prefer and Range headers and
+    // its failure path left the dots forever.
+    const openJobsEl = document.getElementById("status-open-jobs-count");
+    const openJobsFallback = () => {
+      if (openJobsEl && openJobsEl.textContent.trim() === "...") {
+        openJobsEl.textContent = "—";
+        openJobsEl.setAttribute("aria-label", "Job vacancies count unavailable, please refresh");
       }
-    })
-      .then((res) => {
-        if (!res.ok) throw new Error("open jobs unavailable");
-        const range = res.headers.get("content-range") || "";
-        const total = Number(range.split("/")[1]);
-        if (Number.isFinite(total)) {
-          setCount("status-open-jobs-count", total);
-          return null;
-        }
-        return res.json();
+    };
+    const fetchOpenJobsOnce = () => {
+      const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 6000) : null;
+      return fetch(config.url + "/rest/v1/public_job_listings?select=id&limit=1000", {
+        headers: { apikey: config.anonKey, Authorization: "Bearer " + config.anonKey },
+        signal: controller ? controller.signal : undefined
       })
-      .then((rows) => {
-        if (Array.isArray(rows)) setCount("status-open-jobs-count", rows.length);
-      })
-      .catch(() => {
-        // Leave the loading dots if the count cannot be checked,
-        // rather than showing a false zero.
-      });
+        .then((res) => {
+          if (!res.ok) throw new Error("open jobs unavailable");
+          return res.json();
+        })
+        .then((rows) => {
+          if (!Array.isArray(rows)) throw new Error("open jobs unavailable");
+          setCount("status-open-jobs-count", rows.length);
+          if (openJobsEl) openJobsEl.removeAttribute("aria-label");
+        })
+        .finally(() => { if (timer) clearTimeout(timer); });
+    };
+    const fetchOpenJobs = (attempt) => fetchOpenJobsOnce().catch(() => {
+      if (attempt >= 3) { openJobsFallback(); return null; }
+      return new Promise((resolve) => setTimeout(resolve, attempt * 1200)).then(() => fetchOpenJobs(attempt + 1));
+    });
+    if (openJobsEl) {
+      fetchOpenJobs(1);
+      // Watchdog, dots must never remain even if a request hangs.
+      setTimeout(openJobsFallback, 20000);
+    }
     fetch(config.url + "/rest/v1/public_staff_status_counts?select=available_count,verification_pending_count,hired_count,rejected_count,blacklisted_count", { headers: { apikey: config.anonKey, Authorization: "Bearer " + config.anonKey } })
       .then((res) => res.ok ? res.json() : [])
       .then((rows) => {
