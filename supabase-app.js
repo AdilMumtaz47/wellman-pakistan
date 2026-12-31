@@ -529,7 +529,7 @@ function showVisitorWelcomePopup(home) {
   overlay.className = "visitor-popup-overlay";
   overlay.innerHTML =
     '<section class="visitor-popup" role="dialog" aria-modal="true" aria-labelledby="visitor-popup-title" aria-describedby="visitor-popup-text">' +
-      '<button class="visitor-popup-close" type="button" aria-label="Close welcome message">&times;</button>' +
+      '<button class="visitor-popup-close" type="button" aria-label="Close welcome message"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>' +
       '<p class="visitor-popup-eyebrow">Welcome to Easy Hiring Pakistan</p>' +
       '<h2 id="visitor-popup-title">Sign up to access more</h2>' +
       '<p id="visitor-popup-text">You can browse our public services, staff status and safe public updates without an account. Sign up to access more jobs, see and hire staff, filter staff profiles and filter jobs for your needs.</p>' +
