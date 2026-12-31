@@ -63,6 +63,9 @@ function normalizePhoneField(id) {
   if (el && el.value) el.value = normalizePhone(el.value);
   return val(id);
 }
+function validPakistanMobile(text) {
+  return /^03[0-9]{2}-[0-9]{7}$/.test(normalizePhone(text));
+}
 // Insert or upsert while tolerating optional columns that may not exist yet.
 // Only a schema cache error drops a column. Any other error, such as a
 // permission, constraint or network error, is reported as it is, so a
@@ -722,13 +725,13 @@ if (accountForm) {
     card.addEventListener("click", async () => {
       if (!verifiedSignup || busy) return;
       const role = card.dataset.role === "staff" ? "staff" : "client";
-      busy = true;
+busy = true;
       accountForm.querySelectorAll(".role-card").forEach((item) => { item.disabled = true; });
       setStatus(role === "staff"
         ? "Saving your choice. The job form will open after sign in."
         : "Saving your choice. The hiring form will open after sign in.");
       const { supabase, user, email } = verifiedSignup;
-      try { await saveProfile(supabase, user, role, true); } catch (profileError) {}
+try { await saveProfile(supabase, user, role, true); } catch (profileError) {}
       sessionStorage.setItem("easyHiringAccountEmail", email);
       try { await supabase.auth.signOut(); } catch (signOutError) {}
       window.location.replace(accountPath("sign-in", next || (role === "staff" ? "apply" : "hire"), role, true));
@@ -738,6 +741,12 @@ if (accountForm) {
     event.preventDefault();
     if (busy || completed) return;
     normalizePhoneField("phone");
+    if (signup && !validPakistanMobile(val("phone"))) {
+      setStatus("Mobile number is compulsory. Please write your mobile number like 0300-1234567 before we send your email code.");
+      const phoneEl = document.getElementById("phone");
+      if (phoneEl) { phoneEl.focus(); phoneEl.scrollIntoView({ behavior: "smooth", block: "center" }); }
+      return;
+    }
     if (!accountForm.checkValidity()) { accountForm.reportValidity(); return; }
     const role = intendedRole || undefined;
     const email = val("email").toLowerCase();
@@ -986,7 +995,7 @@ if (phaseForm) {
       }
     }
     if (gate) gate.hidden = true;
-    phaseForm.hidden = false;
+phaseForm.hidden = false;
   }).catch((error) => {
     if (isNetworkError(error)) {
       // A slow connection is not a signed out account. Sending the
@@ -1539,14 +1548,14 @@ if (adminDashboard) {
     const fields = [
       ["Role", role],
       ["Email", row.email],
-      ["Phone", row.phone],
+      ["Phone", row.phone || "Phone missing"],
       ["District", row.city],
       ["Area", row.area],
       ["Signed up", when],
       ["Form status", formState]
     ].filter(([, v]) => v);
     return '<article class="admin-card"><div class="admin-card-head"><div><h3>' + esc(name) + '</h3><p class="admin-meta">' + esc([role, row.city, when].filter(Boolean).join(" | ")) + '</p></div><span class="admin-badge ' + (formState === "No form yet" ? "no-form" : "form-submitted") + '">' + esc(formState) + '</span></div>' +
-      '<div class="admin-fields">' + fields.map(([k, v]) => '<div class="admin-field"><strong>' + esc(k) + "</strong><span>" + esc(v) + "</span></div>").join("") + "</div></article>";
+      '<div class="admin-fields">' + fields.map(([k, v]) => '<div class="admin-field' + (k === "Phone" && v === "Phone missing" ? " phone-missing" : "") + '"><strong>' + esc(k) + "</strong><span>" + esc(v) + "</span></div>").join("") + "</div></article>";
   }
   let adminFolder = "all";
   document.querySelectorAll("[data-admin-folder]").forEach((btn) => btn.addEventListener("click", () => {
@@ -1570,7 +1579,7 @@ if (adminDashboard) {
     document.getElementById("admin-pending").innerHTML = pending.length ? pending.map(([r, kind, i]) => card(r, kind, i)).join("") : '<div class="admin-empty">No new or pending records found.</div>';
 
     const signups = signupRows();
-    const signupMatches = signups.filter((row) => !q || JSON.stringify(row).toLowerCase().includes(q) || signupFormState(row).toLowerCase().includes(q));
+    const signupMatches = signups.filter((row) => !q || JSON.stringify(row).toLowerCase().includes(q) || signupFormState(row).toLowerCase().includes(q) || (!row.phone && "phone missing".includes(q)));
     const signupsEl = document.getElementById("admin-signups");
     if (signupsEl) signupsEl.innerHTML = profilesError ? '<div class="admin-empty">Signup accounts could not load. Please refresh records.</div>' : signupMatches.length ? signupMatches.map(signupCard).join("") : '<div class="admin-empty">No signups found.</div>';
     const signupsCount = document.getElementById("admin-signups-count");
