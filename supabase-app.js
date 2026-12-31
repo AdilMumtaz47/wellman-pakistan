@@ -1195,6 +1195,7 @@ if (adminDashboard) {
   let clients = [];
   let staff = [];
   let profiles = {};
+  let profilesError = null;
   const STATUSES = { client: ["open", "pending", "reviewing", "contacted", "shortlisted", "matched", "placed", "closed"], staff: ["pending", "reviewing", "contacted", "shortlisted", "approved", "rejected", "blacklisted", "placed", "closed"] };
   const DOC_LABELS = { cnic_front: "CNIC front", cnic_back: "CNIC back", photo: "Photo", electricity_bill: "Electricity bill", driving_licence: "Driving licence", police_certificate: "Police character certificate" };
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1515,11 +1516,43 @@ if (adminDashboard) {
       (kind === "staff" ? pvcPreview(row, index) : "") +
       "</div></article>";
   }
+
+  function signupRows() {
+    return Object.values(profiles)
+      .filter((row) => row && row.role !== "admin")
+      .sort((a, b) => String(b.created_at || b.updated_at || "").localeCompare(String(a.created_at || a.updated_at || "")));
+  }
+  function signupFormState(row) {
+    const email = String(row.email || "").trim().toLowerCase();
+    const clientForm = clients.some((r) => r.client_id === row.id || (email && String(r.email || "").trim().toLowerCase() === email));
+    const staffForm = staff.some((r) => r.applicant_id === row.id || (email && String(r.email || "").trim().toLowerCase() === email));
+    if (clientForm && staffForm) return "Form submitted, client and staff";
+    if (clientForm) return "Form submitted, client requirement";
+    if (staffForm) return "Form submitted, staff application";
+    return "No form yet";
+  }
+  function signupCard(row) {
+    const name = row.full_name || [row.first_name, row.second_name].filter(Boolean).join(" ") || "Name not given";
+    const role = row.role === "client" ? "Client, wants staff" : row.role === "staff" ? "Staff, wants job" : "Role not chosen yet";
+    const when = row.created_at ? new Date(row.created_at).toLocaleString() : "";
+    const formState = signupFormState(row);
+    const fields = [
+      ["Role", role],
+      ["Email", row.email],
+      ["Phone", row.phone],
+      ["District", row.city],
+      ["Area", row.area],
+      ["Signed up", when],
+      ["Form status", formState]
+    ].filter(([, v]) => v);
+    return '<article class="admin-card"><div class="admin-card-head"><div><h3>' + esc(name) + '</h3><p class="admin-meta">' + esc([role, row.city, when].filter(Boolean).join(" | ")) + '</p></div><span class="admin-badge ' + (formState === "No form yet" ? "no-form" : "form-submitted") + '">' + esc(formState) + '</span></div>' +
+      '<div class="admin-fields">' + fields.map(([k, v]) => '<div class="admin-field"><strong>' + esc(k) + "</strong><span>" + esc(v) + "</span></div>").join("") + "</div></article>";
+  }
   let adminFolder = "all";
   document.querySelectorAll("[data-admin-folder]").forEach((btn) => btn.addEventListener("click", () => {
     adminFolder = adminFolder === btn.dataset.adminFolder ? "all" : btn.dataset.adminFolder;
     render();
-    const target = document.getElementById(adminFolder === "pending" ? "admin-pending-section" : adminFolder === "staff" ? "admin-staff-section" : "admin-clients-section");
+    const target = document.getElementById(adminFolder === "pending" ? "admin-pending-section" : adminFolder === "staff" ? "admin-staff-section" : adminFolder === "signups" ? "admin-signups-section" : "admin-clients-section");
     if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
   }));
   function render() {
@@ -1535,9 +1568,18 @@ if (adminDashboard) {
     document.getElementById("admin-new-count").textContent = [...clients, ...staff].filter(isPending).length;
     const pending = [...c.filter(([r]) => isPending(r)).map(([r, i]) => [r, "client", i]), ...s.filter(([r]) => isPending(r)).map(([r, i]) => [r, "staff", i])];
     document.getElementById("admin-pending").innerHTML = pending.length ? pending.map(([r, kind, i]) => card(r, kind, i)).join("") : '<div class="admin-empty">No new or pending records found.</div>';
+
+    const signups = signupRows();
+    const signupMatches = signups.filter((row) => !q || JSON.stringify(row).toLowerCase().includes(q) || signupFormState(row).toLowerCase().includes(q));
+    const signupsEl = document.getElementById("admin-signups");
+    if (signupsEl) signupsEl.innerHTML = profilesError ? '<div class="admin-empty">Signup accounts could not load. Please refresh records.</div>' : signupMatches.length ? signupMatches.map(signupCard).join("") : '<div class="admin-empty">No signups found.</div>';
+    const signupsCount = document.getElementById("admin-signups-count");
+    if (signupsCount) signupsCount.textContent = signups.length;
     document.getElementById("admin-clients-section").hidden = !(adminFolder === "all" || adminFolder === "client");
     document.getElementById("admin-staff-section").hidden = !(adminFolder === "all" || adminFolder === "staff");
     document.getElementById("admin-pending-section").hidden = adminFolder !== "pending";
+    const signupsSection = document.getElementById("admin-signups-section");
+    if (signupsSection) signupsSection.hidden = adminFolder !== "signups";
     document.querySelectorAll("[data-admin-folder]").forEach((btn) => { const on = btn.dataset.adminFolder === adminFolder; btn.classList.toggle("active", on); btn.setAttribute("aria-pressed", on ? "true" : "false"); const small = btn.querySelector("small"); if (small) small.textContent = on ? "Showing only this list, tap again for all" : "Tap to open"; });
   }
   async function load() {
@@ -1553,6 +1595,7 @@ if (adminDashboard) {
     clients = c.data || [];
     staff = s.data || [];
     profiles = {};
+    profilesError = p.error || null;
     (p.data || []).forEach((row) => { profiles[row.id] = row; });
     const lifetimeEl = document.getElementById("admin-signedin-lifetime-count");
     if (lifetimeEl && (!p.error)) lifetimeEl.textContent = Object.keys(profiles).length.toLocaleString();
