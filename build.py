@@ -313,11 +313,11 @@ def page(path,title,desc,body,schema=None,crumb=None,og_image=None,breadcrumbs=N
     url=BASE+("/" if path=="index.html" else "/"+path.replace("index.html",""))
     depth=path.count("/")
     rel="../"*depth if depth else "./"
-    sch={"@context":"https://schema.org","@type":"EmploymentAgency","@id":BASE+"/#organization","name":"Easy Hiring Pakistan","url":BASE+"/","email":EMAIL,"telephone":"+923358553964","image":BASE+"/images/logo.png","contactPoint":{"@type":"ContactPoint","telephone":"+923358553964","email":EMAIL,"contactType":"customer service","areaServed":"PK","sameAs":[WA_CHANNEL]},"address":{"@type":"PostalAddress","streetAddress":"Office No 5, Sardar Arcade, G-11 Markaz","addressLocality":"Islamabad","addressCountry":"PK"},"areaServed":CITIES,"logo":BASE+"/images/logo.png","hasOfferCatalog":{"@type":"OfferCatalog","name":"Staff hiring services","itemListElement":[{"@type":"Offer","itemOffered":{"@type":"Service","name":n,"url":BASE+"/categories/"+slug+"/"}} for slug,n,d in CATS]}}
+    sch={"@context":"https://schema.org","@type":"EmploymentAgency","@id":BASE+"/#organization","name":"Easy Hiring Pakistan","url":BASE+"/","email":EMAIL,"telephone":"+923358553964","image":BASE+"/images/logo.png","contactPoint":{"@type":"ContactPoint","telephone":"+923358553964","email":EMAIL,"contactType":"customer service","areaServed":"PK","sameAs":[WA_CHANNEL]},"address":{"@type":"PostalAddress","streetAddress":"Office No 5, Sardar Arcade, G-11 Markaz","addressLocality":"Islamabad","addressCountry":"PK"},"areaServed":CITIES,"logo":{"@type":"ImageObject","url":BASE+"/images/logo.png"},"hasOfferCatalog":{"@type":"OfferCatalog","name":"Staff hiring services","itemListElement":[{"@type":"Offer","itemOffered":{"@type":"Service","name":n,"url":BASE+"/categories/"+slug+"/"}} for slug,n,d in CATS]}}
     schemas=[sch]
     if not noindex:
-        schemas.append({"@context":"https://schema.org","@type":"WebSite","@id":BASE+"/#website","url":BASE+"/","name":"Easy Hiring Pakistan","publisher":{"@id":BASE+"/#organization"},"inLanguage":"en"})
-        schemas.append({"@context":"https://schema.org","@type":"WebPage","@id":url+"#webpage","url":url,"name":title,"description":desc,"isPartOf":{"@id":BASE+"/#website"},"about":{"@id":BASE+"/#organization"},"inLanguage":"en"})
+        schemas.append({"@context":"https://schema.org","@type":"WebSite","@id":BASE+"/#website","url":BASE+"/","name":"Easy Hiring Pakistan","publisher":{"@type":"Organization","@id":BASE+"/#organization","name":"Easy Hiring Pakistan","url":BASE+"/","logo":{"@type":"ImageObject","url":BASE+"/images/logo.png"}},"inLanguage":"en"})
+        schemas.append({"@context":"https://schema.org","@type":"WebPage","@id":url+"#webpage","url":url,"name":title,"description":desc,"isPartOf":{"@id":BASE+"/#website"},"about":{"@id":BASE+"/#organization"},"publisher":{"@type":"Organization","@id":BASE+"/#organization","name":"Easy Hiring Pakistan","url":BASE+"/","logo":{"@type":"ImageObject","url":BASE+"/images/logo.png"}},"inLanguage":"en"})
     if schema:
         schemas.extend(schema if isinstance(schema,list) else [schema])
     if breadcrumbs:
@@ -334,6 +334,7 @@ def page(path,title,desc,body,schema=None,crumb=None,og_image=None,breadcrumbs=N
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title)}</title>
 <meta name="description" content="{html.escape(desc)}">
+<meta name="publisher" content="Easy Hiring Pakistan">
 {"<meta name=\"robots\" content=\"noindex,nofollow\">" if noindex else "<meta name=\"robots\" content=\"index,follow,max-image-preview:large,max-snippet:-1\">"}
 <meta name="theme-color" content="#082f4d">
 <link rel="canonical" href="{url}">
@@ -902,7 +903,7 @@ ARTICLES=[
 ]},
 ]
 def article_schema(a,url):
-    return [{"@context":"https://schema.org","@type":"Article","headline":a["title"],"description":a["desc"],"image":BASE+"/images/blog/"+a["img"],"datePublished":"2026-12-20","dateModified":"2026-12-20","author":{"@type":"Organization","name":"Easy Hiring Pakistan"},"publisher":{"@type":"Organization","name":"Easy Hiring Pakistan","logo":{"@type":"ImageObject","url":BASE+"/images/logo.png"}},"mainEntityOfPage":url},
+    return [{"@context":"https://schema.org","@type":"Article","headline":a["title"],"description":a["desc"],"image":BASE+"/images/blog/"+a["img"],"datePublished":"2026-12-20","dateModified":"2026-12-20","author":{"@type":"Organization","name":"Easy Hiring Pakistan"},"publisher":{"@type":"Organization","@id":BASE+"/#organization","name":"Easy Hiring Pakistan","url":BASE+"/","logo":{"@type":"ImageObject","url":BASE+"/images/logo.png"}},"mainEntityOfPage":url},
     {"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":q,"acceptedAnswer":{"@type":"Answer","text":ans}} for q,ans in a["faqs"]]}]
 blog_cards="".join(f'<article class="card blog-card"><img src="../images/blog/{a["img"]}" alt="{a["alt"]}"><div class="blog-card-body"><h3>{a["title"]}</h3><p>{a["excerpt"]}</p><a href="{a["slug"]}/">Read the guide</a></div></article>' for a in ARTICLES)
 blog_body=f"""<section><div class="wrap"><p class="eyebrow">Hiring guides</p><h1>Easy Hiring Pakistan blog</h1><p>Practical guides for families hiring patient attendants, maids, drivers and elder care support in Pakistan. Each guide explains duties, verification and questions to agree before work starts.</p><div class="grid">{blog_cards}</div><div class="cta"><h2>Need help choosing staff</h2><p>Message our office with your city and requirement. Our office is at Office No 5, Sardar Arcade, G-11 Markaz, Islamabad.</p><div class="hero-actions">{wa_btn("Chat on WhatsApp")}<a class="btn alt" href="../hire/">Hire Staff</a></div></div></div></section>"""
