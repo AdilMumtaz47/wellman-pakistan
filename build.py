@@ -138,14 +138,15 @@ nav a{border-bottom:0}
 .pvc-badge{display:inline-flex;white-space:nowrap;background:#0e9bb5;color:#fff;border-radius:999px;padding:5px 13px;font-weight:950;font-size:2.6cqw}
 .pvc-badge.amber{background:#f59e0b;color:#422006}
 .pvc-badge.grey{background:#64748b}
-.pvc-back{align-items:center;text-align:center;padding:4% 6% 3%}
-.pvc-back img.pvc-logo{width:14%;aspect-ratio:1;object-fit:contain}
-.pvc-back h4{margin:1% 0 2%;font-size:5.1cqw;letter-spacing:.02em}
-.pvc-back .pvc-badge{background:#062544;padding:6px 20px;letter-spacing:.08em}
-.pvc-back-lines{align-self:stretch;text-align:left;margin-top:3.5%;font-size:2.65cqw;line-height:1.45;color:#12334d}
+.pvc-back{align-items:center;text-align:center;padding:3% 6% 2%}
+.pvc-back img.pvc-logo{width:9.5%;aspect-ratio:1;object-fit:contain}
+.pvc-back h4{margin:.4% 0 1.2%;font-size:4.7cqw;letter-spacing:.02em}
+.pvc-back .pvc-badge{background:#062544;padding:4px 18px;letter-spacing:.08em}
+.pvc-back-lines{align-self:stretch;text-align:left;margin-top:2.2%;font-size:2.45cqw;line-height:1.32;color:#12334d}
 .pvc-back-lines b{color:#082f4d}
-.pvc-sign{align-self:flex-end;text-align:center;font-size:2.2cqw;color:#334e63}
-.pvc-sign i{display:block;width:150px;max-width:34vw;border-top:1.5px solid #334e63;margin-bottom:4px}
+.pvc-sign{align-self:flex-end;width:21cqw;text-align:center;font-size:2.1cqw;color:#334e63}
+.pvc-sign img{display:block;width:100%;height:auto;margin:0 auto -2px}
+.pvc-sign i{display:block;width:100%;border-top:1.5px solid #334e63;margin-bottom:4px}
 .pvc-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
 .pvc-actions button{margin:0}
 @media(max-width:680px){.pvc-wrap{padding:13px}.pvc-actions{display:grid}.pvc-actions button{width:100%;min-height:52px}}

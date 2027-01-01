@@ -1367,7 +1367,7 @@ if (adminDashboard) {
       '<div class="pvc-card pvc-back" aria-label="Employee card back"><img class="pvc-logo" src="../images/logo.png" alt=""><h4>EASY HIRING PAKISTAN</h4>' +
       '<span class="pvc-badge' + d.badge.cls + '">✓ ' + esc(d.badge.text.toUpperCase()) + "</span>" +
       '<div class="pvc-back-lines"><div><b>Employee ID:</b> ' + esc(d.id) + '</div><div><b>Office Address:</b> Office No 5, Sardar Arcade, G 11 Markaz, Islamabad</div><div><b>WhatsApp:</b> 0335 855 3964</div><div><b>HR Email:</b> hr@easyhiringpakistan.com</div><div>If found, please return to Easy Hiring Pakistan.</div></div>' +
-      '<div class="pvc-sign"><i></i>Authorized Signature</div></div>' +
+      '<div class="pvc-sign"><img src="../images/authorized-signature.png" alt="Authorized signature"><i></i>Authorized Signature</div></div>' +
       "</div>" +
       '<div class="pvc-actions"><button type="button" data-pvc-download="front:' + index + '">Download front JPG</button><button type="button" data-pvc-download="back:' + index + '">Download back JPG</button><button type="button" data-pvc-print="' + index + '">Print PVC card</button></div>' +
       "</div>";
@@ -1408,7 +1408,10 @@ if (adminDashboard) {
     const x = canvas.getContext("2d");
     const navy = "#062544", ink = "#0b1f33", cyan = "#0ea5c6";
     x.fillStyle = "#ffffff"; x.fillRect(0, 0, W, H);
-    const logo = await loadImage("../images/logo.png");
+    const [logo, signature] = await Promise.all([
+      loadImage("../images/logo.png"),
+      side === "back" ? loadImage("../images/authorized-signature.png") : Promise.resolve(null)
+    ]);
     const fit = (text, maxWidth, start, weight) => {
       let size = start;
       x.font = weight + " " + size + "px Arial, sans-serif";
@@ -1491,6 +1494,10 @@ if (adminDashboard) {
       });
       x.fillStyle = "#587086"; x.font = "400 25px Arial, sans-serif";
       x.fillText("If found, please return to Easy Hiring Pakistan.", 70, ly + 6);
+      if (signature) {
+        const sw = 235, sh = sw * signature.height / signature.width;
+        x.drawImage(signature, 825 - sw / 2, 566 - sh, sw, sh);
+      }
       x.strokeStyle = "#334e63"; x.lineWidth = 2;
       x.beginPath(); x.moveTo(700, 566); x.lineTo(950, 566); x.stroke();
       x.fillStyle = "#334e63"; x.font = "400 23px Arial, sans-serif"; x.textAlign = "center";
