@@ -309,6 +309,16 @@ def asset_version():
             except OSError: pass
         _ASSET_VERSION=h.hexdigest()[:12]
     return _ASSET_VERSION
+
+def add_img_titles(doc):
+    def fix(m):
+        tag=m.group(0)
+        if re.search(r'\btitle\s*=',tag,re.I): return tag
+        alt=re.search(r'\balt\s*=\s*"([^"]*)"',tag,re.I) or re.search(r"\balt\s*=\s*'([^']*)'",tag,re.I)
+        if not alt or not alt.group(1).strip(): return tag
+        return tag[:-1]+' title="'+alt.group(1).replace('"',"&quot;")+'">'
+    return re.sub(r"<img\b[^>]*>",fix,doc,flags=re.I)
+
 def page(path,title,desc,body,schema=None,crumb=None,og_image=None,breadcrumbs=None,noindex=False):
     url=BASE+("/" if path=="index.html" else "/"+path.replace("index.html",""))
     depth=path.count("/")
@@ -379,7 +389,7 @@ def page(path,title,desc,body,schema=None,crumb=None,og_image=None,breadcrumbs=N
         elif part and not part.startswith("<") and not skip:
             part=re.sub(r"Verified Staff Badge|Verified Badge|ویریفائیڈ اسٹاف بیج|ویریفائیڈ بیج",lambda m:"<strong>"+m.group(0)+"</strong>",part,flags=re.I)
             parts[i]=part
-    doc=head+sep+"".join(parts)
+    doc=add_img_titles(head+sep+"".join(parts))
     full=os.path.join(ROOT,path)
     os.makedirs(os.path.dirname(full) or ROOT,exist_ok=True)
     open(full,"w").write(doc)

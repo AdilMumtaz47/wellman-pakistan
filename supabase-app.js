@@ -1360,14 +1360,14 @@ if (adminDashboard) {
     return '<div class="pvc-wrap" id="pvc-' + index + '" hidden>' +
       '<p class="pvc-note">Private employee PVC card preview. Office use only. The photo loads through a private signed link and the card is never shown publicly.</p>' +
       '<div class="pvc-sides">' +
-      '<div class="pvc-card" aria-label="Employee card front"><div class="pvc-head"><img src="../images/logo.png" alt=""><div><strong>EASY HIRING PAKISTAN</strong><span>EMPLOYEE CARD</span></div></div>' +
+      '<div class="pvc-card" aria-label="Employee card front"><div class="pvc-head"><img src="../images/logo.png" alt="Easy Hiring Pakistan logo" title="Easy Hiring Pakistan logo"><div><strong>EASY HIRING PAKISTAN</strong><span>EMPLOYEE CARD</span></div></div>' +
       '<div class="pvc-body"><div class="pvc-left"><div class="pvc-photo" data-pvc-photo="' + index + '">Photo loading</div><span class="pvc-badge' + d.badge.cls + '">✓ ' + esc(d.badge.text) + '</span></div><div class="pvc-fields">' +
       field("Employee Name", d.name) + field("Job Category", d.category) + field("Father / Husband Name", d.guardian) + field("CNIC", d.cnic) + field("Employee ID", d.id) +
       "</div></div></div>" +
-      '<div class="pvc-card pvc-back" aria-label="Employee card back"><img class="pvc-logo" src="../images/logo.png" alt=""><h4>EASY HIRING PAKISTAN</h4>' +
+      '<div class="pvc-card pvc-back" aria-label="Employee card back"><img class="pvc-logo" src="../images/logo.png" alt="Easy Hiring Pakistan logo" title="Easy Hiring Pakistan logo"><h4>EASY HIRING PAKISTAN</h4>' +
       '<span class="pvc-badge' + d.badge.cls + '">✓ ' + esc(d.badge.text.toUpperCase()) + "</span>" +
       '<div class="pvc-back-lines"><div><b>Employee ID:</b> ' + esc(d.id) + '</div><div><b>Office Address:</b> Office No 5, Sardar Arcade, G 11 Markaz, Islamabad</div><div><b>WhatsApp:</b> 0335 855 3964</div><div><b>HR Email:</b> hr@easyhiringpakistan.com</div><div>If found, please return to Easy Hiring Pakistan.</div></div>' +
-      '<div class="pvc-sign"><img src="../images/authorized-signature.png?v=jan01" alt="Authorized signature"><i></i>Authorized Signature</div></div>' +
+      '<div class="pvc-sign"><img src="../images/authorized-signature.png?v=jan01" alt="Authorized signature" title="Authorized signature"><i></i>Authorized Signature</div></div>' +
       "</div>" +
       '<div class="pvc-actions"><button type="button" data-pvc-download="front:' + index + '">Download front JPG</button><button type="button" data-pvc-download="back:' + index + '">Download back JPG</button><button type="button" data-pvc-print="' + index + '">Print PVC card</button></div>' +
       "</div>";
@@ -1388,7 +1388,7 @@ if (adminDashboard) {
       if (!/^image\//.test(blob.type)) throw new Error("photo");
       const url = URL.createObjectURL(blob);
       pvcPhotoUrls[index] = url;
-      box.innerHTML = '<img alt="Employee photo">';
+      box.innerHTML = '<img alt="Employee photo" title="Employee photo">';
       box.querySelector("img").src = url;
     } catch (e) { box.textContent = "Photo could not load"; }
   }
@@ -2585,7 +2585,7 @@ document.addEventListener("click", async (event) => {
     const file = verified ? "images/approved-verified-badge.png" : "images/approved-profile-badge.png?v=20261225c";
     const label = verified ? "Approved, Verified Badge stamp" : "Approved profile stamp";
     return '<span class="approval-stamp ' + (verified ? "verified" : "approved") + '" role="img" aria-label="' + label + '">' +
-      '<img src="' + assetPrefix() + file + '" alt="" width="640" height="640" loading="lazy"></span>';
+      '<img src="' + assetPrefix() + file + '" alt="' + label + '" title="' + label + '" width="640" height="640" loading="lazy"></span>';
   }
   function card(row, dup, hired) {
     const name = row.full_name || (hired ? "Hired staff profile" : "Approved staff profile");
