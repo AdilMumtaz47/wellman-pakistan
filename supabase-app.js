@@ -576,7 +576,7 @@ function showVisitorWelcomePopup(home) {
     document.body.classList.add("visitor-popup-open");
     const closeButton = overlay.querySelector(".visitor-popup-close");
     if (closeButton) closeButton.focus();
-  }, 700);
+  }, 4000);
 }
 
 // Header account state on every page.
