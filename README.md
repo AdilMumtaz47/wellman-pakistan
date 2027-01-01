@@ -1,4 +1,4 @@
-WELL-MAN Pakistan phase one local build Dec 19 2026
+Easy Hiring Pakistan phase one local build Dec 19 2026
 
 Static site built locally only. Not pushed. Domain not connected. No sign in done.
 
