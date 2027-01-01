@@ -150,11 +150,14 @@ async function saveProfile(supabase, user, role, forceRole) {
   } catch (error) { existing = {}; }
   const first = val("first_name") || meta.first_name || existing.first_name || "";
   const second = val("second_name") || meta.second_name || existing.second_name || "";
+  // Mobile number is compulsory for client and staff alike. Only a
+  // valid Pakistan mobile is ever written, in one clean format.
+  const phone = normalizePhone(val("phone") || meta.phone || existing.phone || "");
   const core = {
     id: user.id,
     email: user.email || val("email") || existing.email,
     full_name: [first, second].filter(Boolean).join(" ") || meta.full_name || existing.full_name || undefined,
-    phone: val("phone") || meta.phone || existing.phone || undefined,
+    phone: validPakistanMobile(phone) ? phone : undefined,
     // An admin account stays admin even if the person picks Client or
     // Staff on the sign up or sign in form.
     role: existing.role === "admin" ? "admin" : (forceRole ? role : (existing.role || role || meta.role || undefined)),
@@ -166,6 +169,13 @@ async function saveProfile(supabase, user, role, forceRole) {
     .from("profiles").update(core).eq("id", user.id).select("*");
   let saved = updated && updated[0];
   if (!saved) {
+    // A brand new profile must never be created without a valid
+    // mobile number, whichever path reaches here first, sign up,
+    // sign in or a form. Old accounts that already have a profile
+    // row are not locked out, admin shows Phone missing for them.
+    if (!core.phone) {
+      throw new Error("Mobile number is compulsory. Please write your mobile number like 0300-1234567.");
+    }
     const { data: inserted, error: insertError } = await supabase
       .from("profiles").insert(core).select("*");
     if (insertError) throw updateError || insertError;
@@ -725,13 +735,35 @@ if (accountForm) {
     card.addEventListener("click", async () => {
       if (!verifiedSignup || busy) return;
       const role = card.dataset.role === "staff" ? "staff" : "client";
-busy = true;
+      // Phone is checked again here for both client and staff, so
+      // sign up can never complete with the number missing or
+      // cleared after the code was sent.
+      normalizePhoneField("phone");
+      if (!validPakistanMobile(val("phone"))) {
+        setStatus("Mobile number is compulsory. Please write your mobile number like 0300-1234567, then tap your card again.");
+        const phoneEl = document.getElementById("phone");
+        if (phoneEl) { phoneEl.focus(); phoneEl.scrollIntoView({ behavior: "smooth", block: "center" }); }
+        return;
+      }
+      busy = true;
       accountForm.querySelectorAll(".role-card").forEach((item) => { item.disabled = true; });
       setStatus(role === "staff"
         ? "Saving your choice. The job form will open after sign in."
         : "Saving your choice. The hiring form will open after sign in.");
       const { supabase, user, email } = verifiedSignup;
-try { await saveProfile(supabase, user, role, true); } catch (profileError) {}
+      try {
+        const savedProfile = await saveProfile(supabase, user, role, true);
+        if (!savedProfile || !validPakistanMobile(savedProfile.phone)) {
+          throw new Error("Mobile number could not be saved.");
+        }
+      } catch (profileError) {
+        // Never finish sign up on a failed profile save. Stay on
+        // this page, show the reason and let the person tap again.
+        busy = false;
+        accountForm.querySelectorAll(".role-card").forEach((item) => { item.disabled = false; });
+        setStatus("Your mobile number and choice could not be saved. Please check your mobile number like 0300-1234567 and tap your card again.");
+        return;
+      }
       sessionStorage.setItem("easyHiringAccountEmail", email);
       try { await supabase.auth.signOut(); } catch (signOutError) {}
       window.location.replace(accountPath("sign-in", next || (role === "staff" ? "apply" : "hire"), role, true));
