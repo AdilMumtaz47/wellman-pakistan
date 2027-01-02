@@ -748,8 +748,8 @@ if (accountForm) {
       busy = true;
       accountForm.querySelectorAll(".role-card").forEach((item) => { item.disabled = true; });
       setStatus(role === "staff"
-        ? "Saving your choice. The job form will open after sign in."
-        : "Saving your choice. The hiring form will open after sign in.");
+        ? "Saving your choice. Your job form is opening now."
+        : "Saving your choice. Your hiring form is opening now.");
       const { supabase, user, email } = verifiedSignup;
       try {
         const savedProfile = await saveProfile(supabase, user, role, true);
@@ -764,9 +764,12 @@ if (accountForm) {
         setStatus("Your mobile number and choice could not be saved. Please check your mobile number like 0300-1234567 and tap your card again.");
         return;
       }
-      sessionStorage.setItem("easyHiringAccountEmail", email);
-      try { await supabase.auth.signOut(); } catch (signOutError) {}
-      window.location.replace(accountPath("sign-in", next || (role === "staff" ? "apply" : "hire"), role, true));
+      sessionStorage.removeItem("easyHiringAccountEmail");
+      // The code check already created a signed in session, so the
+      // exact form opens now. Signing out here sent new people back
+      // to sign in with no form, which looked like sign up failed.
+      const formNext = role === "staff" ? "apply" : "hire";
+      window.location.replace("../" + formNext + "/");
     });
   });
   accountForm.addEventListener("submit", async (event) => {
@@ -937,6 +940,19 @@ if (phaseForm) {
     fill("city", profile.city || meta.city); fill("job_city", profile.city || meta.city);
     fill("area", profile.area || meta.area);
     const editId = new URLSearchParams(window.location.search).get("edit");
+    if (!editId) {
+      // A submitted form must not come again as a blank form. The
+      // dashboard shows its status, with edit as a separate tap.
+      try {
+        const table = kind === "client" ? "client_requirements" : "staff_applications";
+        const owner = kind === "client" ? "client_id" : "applicant_id";
+        const { data: existingRows } = await supabase.from(table).select("id").eq(owner, user.id).limit(1);
+        if (existingRows && existingRows.length) {
+          window.location.replace("../account/");
+          return;
+        }
+      } catch (error) {}
+    }
     if (editId) {
       const table = kind === "client" ? "client_requirements" : "staff_applications";
       const owner = kind === "client" ? "client_id" : "applicant_id";
