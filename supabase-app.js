@@ -704,6 +704,10 @@ if (accountForm) {
         try {
           const { data: prof } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
           if (prof && prof.role === "admin") dest = "../admin/";
+          // Existing incomplete account returns to its exact form.
+          // The form page sends submitted accounts to dashboard.
+          else if (prof && prof.role === "staff") dest = "../apply/";
+          else if (prof && prof.role === "client") dest = "../hire/";
         } catch (e) {}
       }
       window.location.replace(dest);
