@@ -160,7 +160,7 @@ async function saveProfile(supabase, user, role, forceRole) {
     phone: validPakistanMobile(phone) ? phone : undefined,
     // An admin account stays admin even if the person picks Client or
     // Staff on the sign up or sign in form.
-    role: existing.role === "admin" ? "admin" : (forceRole ? role : (existing.role || role || meta.role || undefined)),
+    role: existing.role === "admin" ? "admin" : (forceRole ? role : (existing.role || role || (meta.role === "client" || meta.role === "staff" ? meta.role : undefined))),
     city: val("job_city") || val("city") || meta.city || existing.city || undefined
   };
   Object.keys(core).forEach((key) => { if (core[key] === undefined) delete core[key]; });
@@ -596,7 +596,7 @@ async function updateHeaderAuth() {
       const { data } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
       role = data && data.role;
     } catch (error) {}
-    if (!role) role = user.user_metadata && user.user_metadata.role;
+    if (!role) { const mr=user.user_metadata && user.user_metadata.role; role = mr==="client"||mr==="staff" ? mr : ""; }
     const form = role === "admin" ? "admin/" : "account/";
     box.innerHTML =
       '<a class="auth-btn auth-signin" href="' + home + form + '" title="' + (user.email || "Your account") + '">' +
@@ -847,6 +847,12 @@ if (accountForm) {
             try {
               const { data: prof } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
               if (prof && prof.role === "admin") dest = "../admin/";
+              else if (prof && (prof.role === "staff" || prof.role === "client")) {
+                const table = prof.role === "staff" ? "staff_applications" : "client_requirements";
+                const owner = prof.role === "staff" ? "applicant_id" : "client_id";
+                const { data: rows } = await supabase.from(table).select("id").eq(owner, user.id).limit(1);
+                if (!rows || !rows.length) dest = prof.role === "staff" ? "../apply/" : "../hire/";
+              } else dest = "../sign-up/";
             } catch (e) {}
           }
           window.location.replace(dest);
@@ -933,6 +939,10 @@ if (phaseForm) {
       const { data } = await supabase.from("profiles").select("*").eq("id", user.id).maybeSingle();
       profile = data || {};
     } catch (error) { profile = {}; }
+    if (profile.role && profile.role !== "admin" && profile.role !== role) {
+      window.location.replace(profile.role === "staff" ? "../apply/" : "../hire/");
+      return;
+    }
     const fill = (id, value) => {
       const el = document.getElementById(id);
       if (el && value && !el.value) el.value = value;
@@ -960,7 +970,8 @@ if (phaseForm) {
     if (editId) {
       const table = kind === "client" ? "client_requirements" : "staff_applications";
       const owner = kind === "client" ? "client_id" : "applicant_id";
-      const { data: row } = await supabase.from(table).select("*").eq("id", editId).eq(owner, user.id).maybeSingle();
+      const { data: row, error: editError } = await supabase.from(table).select("*").eq("id", editId).eq(owner, user.id).maybeSingle();
+      if (editError || !row) { window.location.replace("../account/"); return; }
       if (row) {
         phaseForm.dataset.editId = editId;
         const set = (id, value) => {
@@ -1396,9 +1407,10 @@ if (adminDashboard) {
   async function loadPvcPhoto(row, index, article) {
     const box = (article || adminDashboard).querySelector('[data-pvc-photo="' + index + '"]');
     if (!box || box.dataset.loaded) return;
+    delete pvcPhotoUrls[index];
     box.dataset.loaded = "1";
     const photo = docPaths(row).find((d) => d.name === "Photo");
-    if (!photo) { box.textContent = "No photo uploaded"; return; }
+    if (!photo) { delete pvcPhotoUrls[index]; box.textContent = "No photo uploaded"; return; }
     try {
       const { data, error } = await supabase.storage.from("documents").createSignedUrl(photo.path, 3600);
       if (error || !data || !data.signedUrl) throw new Error("photo");
@@ -1410,7 +1422,7 @@ if (adminDashboard) {
       pvcPhotoUrls[index] = url;
       box.innerHTML = '<img alt="Employee photo" title="Employee photo">';
       box.querySelector("img").src = url;
-    } catch (e) { box.textContent = "Photo could not load"; }
+    } catch (e) { delete pvcPhotoUrls[index]; box.textContent = "Photo could not load"; }
   }
   function loadImage(src) {
     return new Promise((resolve) => {
@@ -1432,6 +1444,7 @@ if (adminDashboard) {
       loadImage("../images/logo.png"),
       side === "back" ? loadImage("../images/authorized-signature.png?v=jan01") : Promise.resolve(null)
     ]);
+    if (side === "back" && !signature) throw new Error("Authorized signature could not load. Please refresh admin and try again.");
     const fit = (text, maxWidth, start, weight) => {
       let size = start;
       x.font = weight + " " + size + "px Arial, sans-serif";
@@ -1684,9 +1697,9 @@ if (adminDashboard) {
     const s = staff.map((r, i) => [r, i]).filter(([r]) => matches(r, "staff", q)).sort(editedFirst);
     document.getElementById("admin-clients").innerHTML = c.length ? c.map(([r, i]) => card(r, "client", i)).join("") : '<div class="admin-empty">No client requirements found.</div>';
     document.getElementById("admin-staff").innerHTML = s.length ? s.map(([r, i]) => card(r, "staff", i)).join("") : '<div class="admin-empty">No staff applications found.</div>';
-    document.getElementById("admin-client-count").textContent = clients.length;
-    document.getElementById("admin-staff-count").textContent = staff.length;
-    const isPending = (r) => r.needs_review || ["new", "pending", ""].includes(r.status || "");
+    document.getElementById("admin-client-count").textContent = q ? c.length : clients.length;
+    document.getElementById("admin-staff-count").textContent = q ? s.length : staff.length;
+    const isPending = (r) => r.needs_review || ["new", "pending", "open", ""].includes(r.status || "");
     document.getElementById("admin-new-count").textContent = [...clients, ...staff].filter(isPending).length;
     const pending = [...c.filter(([r]) => isPending(r)).map(([r, i]) => [r, "client", i]), ...s.filter(([r]) => isPending(r)).map(([r, i]) => [r, "staff", i])];
     document.getElementById("admin-pending").innerHTML = pending.length ? pending.map(([r, kind, i]) => card(r, kind, i)).join("") : '<div class="admin-empty">No new or pending records found.</div>';
@@ -1696,7 +1709,7 @@ if (adminDashboard) {
     const signupsEl = document.getElementById("admin-signups");
     if (signupsEl) signupsEl.innerHTML = profilesError ? '<div class="admin-empty">Signup accounts could not load. Please refresh records.</div>' : signupMatches.length ? signupMatches.map(signupCard).join("") : '<div class="admin-empty">No signups found.</div>';
     const signupsCount = document.getElementById("admin-signups-count");
-    if (signupsCount) signupsCount.textContent = signups.length;
+    if (signupsCount) signupsCount.textContent = q ? signupMatches.length : signups.length;
     document.getElementById("admin-clients-section").hidden = !(adminFolder === "all" || adminFolder === "client");
     document.getElementById("admin-staff-section").hidden = !(adminFolder === "all" || adminFolder === "staff");
     document.getElementById("admin-pending-section").hidden = adminFolder !== "pending";
@@ -2259,7 +2272,7 @@ if (adminDashboard) {
           (kind === "client" ? (["placed", "closed"].includes(value) ? " This job is now hidden from the New Jobs display." : " This job shows on the New Jobs display with client name and contact details hidden.") : "") +
           (wasEdited ? " The red edited review alert is cleared." : "") +
           badgeNote;
-        render();
+        render(false);
       } else if (profileToggle) {
         const article = profileToggle.closest(".admin-card");
         const box = article && article.querySelector("[data-profile-edit-box]");
@@ -2358,7 +2371,7 @@ if (adminDashboard) {
         Object.assign(row, payload);
         statusEl.hidden = false;
         statusEl.textContent = "Profile details saved for " + titleFor(row, "staff") + ". Corrected staff record now shows on the profile.";
-        render();
+        render(false);
       } else if (del) {
         const [kind, index] = del.dataset.delete.split(":");
         const row = kind === "client" ? clients[index] : staff[index];
@@ -2377,7 +2390,7 @@ if (adminDashboard) {
           staff.splice(index, 1);
         } else clients.splice(index, 1);
         statusEl.textContent = name + " deleted permanently. It no longer shows in admin, main display, Staff Status or counts.";
-        render();
+        render(false);
       } else if (pvcToggle) {
         const index = pvcToggle.dataset.pvcToggle;
         const article = pvcToggle.closest(".admin-card");
@@ -2584,7 +2597,7 @@ document.addEventListener("click", async (event) => {
 // When a shared link opens, bring the exact card into view and mark
 // it clearly once the public cards have loaded.
 (function highlightSharedCard() {
-  const id = decodeURIComponent((window.location.hash || "").slice(1));
+  let id=""; try { id=decodeURIComponent((window.location.hash||"").slice(1)); } catch(e) { id=""; }
   if (!/^(staff-profile|job)-/.test(id)) return;
   let tries = 0;
   const timer = setInterval(() => {
@@ -2816,10 +2829,10 @@ document.addEventListener("click", async (event) => {
         // rather than exposing names or private rows.
         Promise.all([fetchRows(url, urlOld), fetchRows(config.url + "/rest/v1/public_hired_profiles?select=id", config.url + "/rest/v1/public_hired_profiles?select=id")]).then(([available, hired]) => {
           setCount("status-available-count", Array.isArray(available) ? available.length : 0);
-          setCount("status-pending-count", 0);
+          setCount("status-pending-count", "-");
           setCount("status-hired-count", Array.isArray(hired) ? hired.length : 0);
-          setCount("status-rejected-count", 0);
-          setCount("status-blacklisted-count", 0);
+          setCount("status-rejected-count", "-");
+          setCount("status-blacklisted-count", "-");
         });
       });
     if (hiredGrid) {
