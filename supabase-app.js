@@ -1357,7 +1357,7 @@ if (adminDashboard) {
   function pvcPreview(row, index) {
     const d = pvcData(row);
     const field = (labelText, value) => '<div class="pvc-field"><small>' + esc(labelText) + "</small><b>" + esc(value) + "</b></div>";
-    return '<div class="pvc-wrap" id="pvc-' + index + '" hidden>' +
+    return '<div class="pvc-wrap" data-pvc-box="' + index + '" hidden>' +
       '<p class="pvc-note">Private employee PVC card preview. Office use only. The photo loads through a private signed link and the card is never shown publicly.</p>' +
       '<div class="pvc-sides">' +
       '<div class="pvc-card" aria-label="Employee card front"><div class="pvc-head"><img src="../images/logo.png" alt="Easy Hiring Pakistan logo" title="Easy Hiring Pakistan logo"><div><strong>EASY HIRING PAKISTAN</strong><span>EMPLOYEE CARD</span></div></div>' +
@@ -1373,8 +1373,8 @@ if (adminDashboard) {
       "</div>";
   }
   const pvcPhotoUrls = {};
-  async function loadPvcPhoto(row, index) {
-    const box = adminDashboard.querySelector('[data-pvc-photo="' + index + '"]');
+  async function loadPvcPhoto(row, index, article) {
+    const box = (article || adminDashboard).querySelector('[data-pvc-photo="' + index + '"]');
     if (!box || box.dataset.loaded) return;
     box.dataset.loaded = "1";
     const photo = docPaths(row).find((d) => d.name === "Photo");
@@ -1507,8 +1507,8 @@ if (adminDashboard) {
     }
     return canvas;
   }
-  async function downloadPvc(row, index, side) {
-    await loadPvcPhoto(row, index);
+  async function downloadPvc(row, index, side, article) {
+    await loadPvcPhoto(row, index, article);
     const canvas = await drawPvcCard(row, index, side);
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
     const url = URL.createObjectURL(blob);
@@ -1520,12 +1520,13 @@ if (adminDashboard) {
     setTimeout(() => URL.revokeObjectURL(url), 60000);
     statusEl.textContent = "Employee PVC card " + side + " JPG downloaded at print size.";
   }
-  async function printPvc(row, index) {
-    await loadPvcPhoto(row, index);
-    const front = await drawPvcCard(row, index, "front");
-    const back = await drawPvcCard(row, index, "back");
+  async function printPvc(row, index, article) {
     const win = window.open("", "_blank");
     if (!win) throw new Error("Please allow pop ups to print the PVC card.");
+    win.document.write("<p style='font-family:Arial,sans-serif;padding:24px'>Preparing PVC card for print.</p>");
+    await loadPvcPhoto(row, index, article);
+    const front = await drawPvcCard(row, index, "front");
+    const back = await drawPvcCard(row, index, "back");
     win.document.write("<!doctype html><html><head><title>Employee PVC card</title><style>@page{size:85.6mm 54mm;margin:0}html,body{margin:0;padding:0}img{display:block;width:85.6mm;height:54mm;page-break-after:always}img:last-child{page-break-after:auto}</style></head><body><img src='" + front.toDataURL("image/jpeg", 0.95) + "'><img src='" + back.toDataURL("image/jpeg", 0.95) + "'></body></html>");
     win.document.close();
     win.focus();
@@ -1636,7 +1637,27 @@ if (adminDashboard) {
     const target = document.getElementById(adminFolder === "pending" ? "admin-pending-section" : adminFolder === "staff" ? "admin-staff-section" : adminFolder === "signups" ? "admin-signups-section" : "admin-clients-section");
     if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
   }));
-  function render() {
+  function render(preserveControls = true) {
+    const savedControls = new Map();
+    if (preserveControls) {
+      ["admin-clients", "admin-staff", "admin-pending"].forEach((sectionId) => {
+        const section = document.getElementById(sectionId);
+        if (!section) return;
+        section.querySelectorAll(".admin-card").forEach((article) => {
+          const saveBtn = article.querySelector("[data-save]");
+          if (!saveBtn) return;
+          const profileFields = {};
+          article.querySelectorAll("[data-profile-field]").forEach((el) => { profileFields[el.dataset.profileField] = el.value; });
+          savedControls.set(sectionId + "|" + saveBtn.dataset.save, {
+            status: article.querySelector("[data-status]")?.value,
+            verified: article.querySelector("[data-verified]")?.checked,
+            profileFields,
+            editHidden: article.querySelector("[data-profile-edit-box]")?.hidden,
+            pvcHidden: article.querySelector("[data-pvc-box]")?.hidden
+          });
+        });
+      });
+    }
     const q = (searchEl.value || "").trim().toLowerCase();
     const editedFirst = (a, b) => (b[0].needs_review ? 1 : 0) - (a[0].needs_review ? 1 : 0);
     const c = clients.map((r, i) => [r, i]).filter(([r]) => matches(r, "client", q)).sort(editedFirst);
@@ -1662,6 +1683,34 @@ if (adminDashboard) {
     const signupsSection = document.getElementById("admin-signups-section");
     if (signupsSection) signupsSection.hidden = adminFolder !== "signups";
     document.querySelectorAll("[data-admin-folder]").forEach((btn) => { const on = btn.dataset.adminFolder === adminFolder; btn.classList.toggle("active", on); btn.setAttribute("aria-pressed", on ? "true" : "false"); const small = btn.querySelector("small"); if (small) small.textContent = on ? "Showing only this list, tap again for all" : "Tap to open"; });
+    savedControls.forEach((saved, key) => {
+      const splitAt = key.indexOf("|");
+      const section = document.getElementById(key.slice(0, splitAt));
+      const saveKey = key.slice(splitAt + 1);
+      const saveBtn = section && section.querySelector('[data-save="' + saveKey + '"]');
+      const article = saveBtn && saveBtn.closest(".admin-card");
+      if (!article) return;
+      const statusSelect = article.querySelector("[data-status]");
+      if (statusSelect && saved.status && [...statusSelect.options].some((o) => o.value === saved.status)) statusSelect.value = saved.status;
+      const verifiedBox = article.querySelector("[data-verified]");
+      if (verifiedBox && typeof saved.verified === "boolean") verifiedBox.checked = saved.verified;
+      Object.entries(saved.profileFields || {}).forEach(([name, value]) => {
+        const el = article.querySelector('[data-profile-field="' + name + '"]');
+        if (el) el.value = value;
+      });
+      const editBox = article.querySelector("[data-profile-edit-box]");
+      if (editBox && typeof saved.editHidden === "boolean") {
+        editBox.hidden = saved.editHidden;
+        const toggle = article.querySelector("[data-profile-toggle]");
+        if (toggle) toggle.textContent = editBox.hidden ? "Edit staff profile" : "Hide profile edit";
+      }
+      const pvcBox = article.querySelector("[data-pvc-box]");
+      if (pvcBox && typeof saved.pvcHidden === "boolean") {
+        pvcBox.hidden = saved.pvcHidden;
+        const toggle = article.querySelector("[data-pvc-toggle]");
+        if (toggle) toggle.textContent = pvcBox.hidden ? "Employee PVC card" : "Hide PVC card";
+      }
+    });
   }
   async function load() {
     statusEl.hidden = false;
@@ -1690,7 +1739,7 @@ if (adminDashboard) {
     if (p.error) statusEl.textContent = "Records loaded. Account details could not load. " + p.error.message;
     adminDashboard.hidden = false;
     if (!p.error) statusEl.textContent = "Signed in as admin. Records loaded.";
-    render();
+    render(false);
   }
   let presenceTimer = null;
   async function loadPresence() {
@@ -2149,8 +2198,13 @@ if (adminDashboard) {
         const [kind, index] = save.dataset.save.split(":");
         const row = kind === "client" ? clients[index] : staff[index];
         const table = kind === "client" ? "client_requirements" : "staff_applications";
-        const value = adminDashboard.querySelector('[data-status="' + kind + ":" + index + '"]').value;
-        const verifiedEl = kind === "staff" ? adminDashboard.querySelector('[data-verified="staff:' + index + '"]') : null;
+        // The same record is rendered in its main list and again in
+        // New or pending with the same index. Read the controls in
+        // the exact card whose save button was pressed, never the
+        // first matching hidden copy elsewhere in the dashboard.
+        const article = save.closest(".admin-card");
+        const value = article.querySelector('[data-status="' + kind + ":" + index + '"]').value;
+        const verifiedEl = kind === "staff" ? article.querySelector('[data-verified="staff:' + index + '"]') : null;
         const verified = verifiedEl && ["approved", "placed"].includes(value) ? verifiedEl.checked : false;
         save.disabled = true;
         const payload = kind === "staff" ? { status: value, verified_badge: verified, needs_review: false, edited_at: null } : { status: value, needs_review: false, edited_at: null };
@@ -2161,17 +2215,20 @@ if (adminDashboard) {
         const cleanedText = String(row[textField] || "").split("\n").filter((line) => !line.startsWith("Edited, office review needed:")).join("\n");
         if (cleanedText !== String(row[textField] || "")) payload[textField] = cleanedText;
         const wasEdited = Boolean(row.needs_review) || textField in payload;
-        let result = await supabase.from(table).update(payload).eq("id", row.id).select("id");
+        const savedFields = kind === "staff" ? "id,status,verified_badge" : "id,status";
+        let result = await supabase.from(table).update(payload).eq("id", row.id).select(savedFields);
         let badgeNote = "";
         for (let attempt = 0; attempt < 4 && result.error; attempt++) {
           const column = unknownColumn(result.error);
           if (!column || !(column in payload)) break;
           delete payload[column];
           if (column === "verified_badge") badgeNote = " Verified badge option needs the database update before it can save.";
-          result = await supabase.from(table).update(payload).eq("id", row.id).select("id");
+          result = await supabase.from(table).update(payload).eq("id", row.id).select(column === "verified_badge" ? "id,status" : savedFields);
         }
         if (result.error) throw result.error;
         if (!result.data || !result.data.length) throw new Error("Status could not be saved for this record.");
+        if (result.data[0].status !== value) throw new Error("Status save returned " + statusLabel(result.data[0].status || "pending") + " instead of " + statusLabel(value) + ". Please refresh records and try again.");
+        if (kind === "staff" && !badgeNote && Boolean(result.data[0].verified_badge) !== verified) throw new Error("Badge save did not match the tick box. Please refresh records and try again.");
         row.status = value;
         row.needs_review = false;
         row.edited_at = null;
@@ -2268,15 +2325,16 @@ if (adminDashboard) {
           reference_name: values.reference_name,
           reference_phone: values.reference_phone || null
         };
-        let result = await supabase.from("staff_applications").update(payload).eq("id", row.id).select("id");
+        let result = await supabase.from("staff_applications").update(payload).eq("id", row.id).select("id,full_name,role_applied");
         for (let attempt = 0; attempt < 4 && result.error; attempt++) {
           const column = unknownColumn(result.error);
           if (!column || !(column in payload)) break;
           delete payload[column];
-          result = await supabase.from("staff_applications").update(payload).eq("id", row.id).select("id");
+          result = await supabase.from("staff_applications").update(payload).eq("id", row.id).select("id,full_name,role_applied");
         }
         if (result.error) throw result.error;
         if (!result.data || !result.data.length) throw new Error("Profile details could not be saved for this record.");
+        if (result.data[0].full_name !== payload.full_name || result.data[0].role_applied !== payload.role_applied) throw new Error("Profile save did not match the edited details. Please refresh records and try again.");
         Object.assign(row, payload);
         statusEl.hidden = false;
         statusEl.textContent = "Profile details saved for " + titleFor(row, "staff") + ". Corrected staff record now shows on the profile.";
@@ -2302,21 +2360,22 @@ if (adminDashboard) {
         render();
       } else if (pvcToggle) {
         const index = pvcToggle.dataset.pvcToggle;
-        const box = document.getElementById("pvc-" + index);
+        const article = pvcToggle.closest(".admin-card");
+        const box = article && article.querySelector('[data-pvc-box="' + index + '"]');
         if (box) {
           box.hidden = !box.hidden;
           pvcToggle.textContent = box.hidden ? "Employee PVC card" : "Hide PVC card";
-          if (!box.hidden) await loadPvcPhoto(staff[index], index);
+          if (!box.hidden) await loadPvcPhoto(staff[index], index, article);
         }
       } else if (pvcDownload) {
         const [side, index] = pvcDownload.dataset.pvcDownload.split(":");
         pvcDownload.disabled = true;
-        await downloadPvc(staff[index], index, side);
+        await downloadPvc(staff[index], index, side, pvcDownload.closest(".admin-card"));
         pvcDownload.disabled = false;
       } else if (pvcPrint) {
         const index = pvcPrint.dataset.pvcPrint;
         pvcPrint.disabled = true;
-        await printPvc(staff[index], index);
+        await printPvc(staff[index], index, pvcPrint.closest(".admin-card"));
         pvcPrint.disabled = false;
       } else if (pdf) {
         const [kind, index] = pdf.dataset.pdf.split(":");
@@ -2327,9 +2386,12 @@ if (adminDashboard) {
         const [index, docIndex] = doc.dataset.doc.split(":");
         const path = docPaths(staff[index])[docIndex].path;
         doc.disabled = true;
+        const win = window.open("", "_blank");
+        if (!win) throw new Error("Please allow pop ups to open this document.");
+        win.document.write("<p style='font-family:Arial,sans-serif;padding:24px'>Opening document.</p>");
         const { data, error } = await supabase.storage.from("documents").createSignedUrl(path, 3600);
-        if (error) throw error;
-        window.open(data.signedUrl, "_blank", "noopener");
+        if (error || !data || !data.signedUrl) { win.close(); throw error || new Error("Document link could not be created."); }
+        win.location.replace(data.signedUrl);
         doc.disabled = false;
       }
     } catch (error) {
@@ -2340,7 +2402,7 @@ if (adminDashboard) {
       if (doc) doc.disabled = false;
       if (pvcDownload) pvcDownload.disabled = false;
       if (pvcPrint) pvcPrint.disabled = false;
-      if (del) { del.disabled = false; del.textContent = "Delete this profile"; }
+      if (del) { del.disabled = false; del.textContent = del.dataset.delete.startsWith("staff:") ? "Delete this profile" : "Delete this record"; }
       if (profileSave) { profileSave.disabled = false; profileSave.textContent = "Save profile details"; }
     }
   });
